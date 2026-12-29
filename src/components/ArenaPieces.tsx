@@ -178,3 +178,127 @@ export function PlayerShieldAvatarIcon() {
     </svg>
   );
 }
+
+export function DockNovoIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="dnGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fef9c3" />
+          <stop offset="100%" stopColor="#f59e0b" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M21 12.5a7.5 7.5 0 1 1-2.6-5.7"
+        fill="none"
+        stroke="#0f172a"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M21 12.5a7.5 7.5 0 1 1-2.6-5.7"
+        fill="none"
+        stroke="url(#dnGold)"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15.5 4.2l5.6 2.8-4.7 3.8z"
+        fill="url(#dnGold)"
+        stroke="#0f172a"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function DockDesfazerIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="ddGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fef3c7" />
+          <stop offset="100%" stopColor="#fbbf24" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M9.5 11.5h6.2a5.3 5.3 0 0 1 0 10.6H12"
+        fill="none"
+        stroke="#451a03"
+        strokeWidth="4.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M9.5 11.5h6.2a5.3 5.3 0 0 1 0 10.6H12"
+        fill="none"
+        stroke="url(#ddGold)"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.5 11.5l5.4-4.6v9.2z"
+        fill="url(#ddGold)"
+        stroke="#451a03"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function DockDicaIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="bulbGlow" cx="50%" cy="40%" r="55%">
+          <stop offset="0%" stopColor="#fef9c3" />
+          <stop offset="55%" stopColor="#fde047" />
+          <stop offset="100%" stopColor="#d97706" />
+        </radialGradient>
+      </defs>
+      <path
+        d="M14 4.5a6.5 6.5 0 0 0-3.8 11.7c.7.5 1.1 1.3 1.2 2.2h5.2c.1-.9.5-1.7 1.2-2.2A6.5 6.5 0 0 0 14 4.5z"
+        fill="url(#bulbGlow)"
+        stroke="#451a03"
+        strokeWidth="1.2"
+      />
+      <rect x="11.2" y="19" width="5.6" height="2" rx="0.8" fill="#cbd5e1" stroke="#451a03" strokeWidth="0.7" />
+      <rect x="11.8" y="21.4" width="4.4" height="2" rx="1" fill="#94a3b8" stroke="#451a03" strokeWidth="0.7" />
+      <path d="M12.2 8.2a2.5 2.5 0 0 1 2.2-1.2" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function DockTemasIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      <path
+        d="M14 5c-5.2 0-9.2 3.8-9.2 8.8 0 4.8 3.9 8.7 8.7 8.7 1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.1 0-.9.8-1.6 1.7-1.6h1.8c3.1 0 5.4-2.3 5.4-5.2C23.2 8.2 19.1 5 14 5z"
+        fill="#f5d0a9"
+        stroke="#451a03"
+        strokeWidth="1.2"
+      />
+      <circle cx="10.2" cy="12" r="1.6" fill="#ef4444" />
+      <circle cx="14" cy="9.4" r="1.6" fill="#facc15" />
+      <circle cx="18" cy="11.4" r="1.6" fill="#22c55e" />
+      <circle cx="10.8" cy="16.2" r="1.6" fill="#3b82f6" />
+      <circle cx="18.2" cy="14.6" r="1.2" fill="#451a03" />
+    </svg>
+  );
+}
+
+export function DockVsIaIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      {/* Espada 1 */}
+      <path d="M7 21l12-12 2.2-2.2-.2 2.6-12 12z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1" />
+      <path d="M7.5 17.5l3 3" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M5.8 22.2l2-2" stroke="#b45309" strokeWidth="2.6" strokeLinecap="round" />
+      {/* Espada 2 */}
+      <path d="M21 21L9 9 6.8 6.8 7 9.4l12 12z" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1" />
+      <path d="M20.5 17.5l-3 3" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M22.2 22.2l-2-2" stroke="#b45309" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}

@@ -799,18 +799,45 @@ body {
   animation: piecePop 0.22s ease-out;
 }
 
-/* Botões Inferiores Glossy Estilo Clash Royale */
+/* Barra Inferior com Fundo Dock + 5 Botões Borda Dupla Bronze/Ouro */
+.bottom-dock {
+  width: calc(100% + 20px);
+  margin: 0 -10px calc(-8px - var(--safe-bottom));
+  padding: 7px 10px calc(8px + var(--safe-bottom));
+  background: linear-gradient(180deg, rgba(13, 27, 54, 0.94) 0%, rgba(6, 13, 28, 0.98) 100%);
+  border-top: 1.5px solid rgba(147, 197, 253, 0.28);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.65);
+}
+
 .action-bar {
   width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 
 .clash-btn {
+  position: relative;
   appearance: none;
-  border-radius: 12px;
-  padding: 6px 4px 7px;
+  border-radius: 11px;
+  padding: 3px;
+  cursor: pointer;
+  border: 1.5px solid #c99a4d;
+  background: linear-gradient(180deg, #b88743 0%, #6c481c 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(254, 243, 199, 0.45),
+    0 3px 0 #261406,
+    0 5px 10px rgba(0, 0, 0, 0.65);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.clash-btn-inner {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 8px;
+  padding: 4px 2px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -819,51 +846,50 @@ body {
   font-size: 11px;
   font-weight: 800;
   color: #fffdf7;
-  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.85);
-  cursor: pointer;
-  min-height: 50px;
-  border: 2px solid;
-  transition: transform 0.1s ease, opacity 0.15s ease;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.dock-svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.55));
 }
 
 .clash-btn:active:not(:disabled) {
   transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 1px rgba(254, 243, 199, 0.3),
+    0 1px 0 #261406,
+    0 2px 5px rgba(0, 0, 0, 0.6);
 }
 
 .clash-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.48;
   cursor: default;
 }
 
-.clash-btn.blue {
-  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 45%, #1d4ed8 100%);
-  border-color: #93c5fd;
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.45), 0 4px 0 #1e3a8a, 0 6px 12px rgba(0, 0, 0, 0.6);
+.clash-btn.blue .clash-btn-inner {
+  background: linear-gradient(180deg, #52a0ff 0%, #2563eb 52%, #1944b8 100%);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.45), inset 0 -2px 4px rgba(0, 0, 0, 0.3);
 }
 
-.clash-btn.bronze {
-  background: linear-gradient(180deg, #9a5d32 0%, #6b3b18 55%, #4a260c 100%);
-  border-color: #d99b43;
-  box-shadow: inset 0 2px 2px rgba(255, 235, 200, 0.35), 0 4px 0 #2b1405, 0 6px 12px rgba(0, 0, 0, 0.6);
+.clash-btn.amber .clash-btn-inner {
+  background: linear-gradient(180deg, #de9b4b 0%, #a56422 54%, #7b4412 100%);
+  box-shadow: inset 0 2px 3px rgba(255, 245, 220, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.35);
 }
 
-.clash-btn.gold {
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 48%, #b45309 100%);
-  border-color: #fef08a;
-  color: #fffef5;
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.55), 0 4px 0 #78350f, 0 6px 14px rgba(245, 158, 11, 0.45);
-}
-
-.clash-btn.slate {
-  background: linear-gradient(180deg, #64748b 0%, #334155 55%, #1e293b 100%);
-  border-color: #cbd5e1;
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.3), 0 4px 0 #0f172a, 0 6px 12px rgba(0, 0, 0, 0.6);
-}
-
-.clash-btn.steel {
-  background: linear-gradient(180deg, #475569 0%, #1e293b 55%, #0f172a 100%);
-  border-color: #94a3b8;
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 4px 0 #020617, 0 6px 12px rgba(0, 0, 0, 0.6);
+.clash-btn.walnut .clash-btn-inner {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(180deg, #744a27 0%, #4d2e15 55%, #38200d 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 235, 200, 0.24), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
 }
 
 /* Modais Bottom Sheet */
@@ -1154,8 +1180,11 @@ body {
     padding: 17px;
   }
   .clash-btn {
-    min-height: 43px;
-    padding: 4px 3px 5px;
+    padding: 2.5px;
+  }
+  .clash-btn-inner {
+    min-height: 40px;
+    padding: 3px 2px 4px;
   }
 }
 

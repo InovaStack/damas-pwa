@@ -2,15 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen,
   Crown,
   Download,
   HelpCircle,
-  Palette,
-  RotateCcw,
   Settings,
   Swords,
-  Undo2,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -38,6 +34,11 @@ import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
 import {
   BlackCrestEmblem,
+  DockDesfazerIcon,
+  DockDicaIcon,
+  DockNovoIcon,
+  DockTemasIcon,
+  DockVsIaIcon,
   PlayerShieldAvatarIcon,
   VikingAvatarIcon,
   WhiteShieldEmblem,
@@ -844,45 +845,57 @@ export default function DamasGame() {
           </div>
         </section>
 
-        <nav className="action-bar" aria-label="Ações da Arena">
-          <button type="button" className="clash-btn blue" onClick={() => startNewGame()}>
-            <RotateCcw size={18} strokeWidth={2.4} />
-            <span>Novo</span>
-          </button>
-          <button
-            type="button"
-            className="clash-btn bronze"
-            disabled={history.length === 0 || aiBusy}
-            onClick={handleUndo}
-          >
-            <Undo2 size={18} strokeWidth={2.4} />
-            <span>Desfazer</span>
-          </button>
-          <button
-            type="button"
-            className="clash-btn gold"
-            disabled={Boolean(gameState.winner) || !isHumanTurn || aiBusy}
-            onClick={handleHint}
-          >
-            <BookOpen size={18} strokeWidth={2.4} />
-            <span>Dica</span>
-          </button>
-          <button type="button" className="clash-btn slate" onClick={cycleTheme}>
-            <Palette size={18} strokeWidth={2.3} />
-            <span>Temas</span>
-          </button>
-          <button
-            type="button"
-            className="clash-btn steel"
-            onClick={() => {
-              setDraftSettings(settings);
-              setActiveModal('settings');
-            }}
-          >
-            <Swords size={18} strokeWidth={2.3} />
-            <span>{settings.mode === 'ai' ? 'vs IA' : '2 Jog.'}</span>
-          </button>
-        </nav>
+        <div className="bottom-dock">
+          <nav className="action-bar" aria-label="Ações da Arena">
+            <button type="button" className="clash-btn blue" onClick={() => startNewGame()}>
+              <span className="clash-btn-inner">
+                <DockNovoIcon />
+                <span>Novo</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="clash-btn amber"
+              disabled={history.length === 0 || aiBusy}
+              onClick={handleUndo}
+            >
+              <span className="clash-btn-inner">
+                <DockDesfazerIcon />
+                <span>Desfazer</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="clash-btn walnut"
+              disabled={Boolean(gameState.winner) || !isHumanTurn || aiBusy}
+              onClick={handleHint}
+            >
+              <span className="clash-btn-inner">
+                <DockDicaIcon />
+                <span>Dica</span>
+              </span>
+            </button>
+            <button type="button" className="clash-btn walnut" onClick={cycleTheme}>
+              <span className="clash-btn-inner">
+                <DockTemasIcon />
+                <span>Temas</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="clash-btn walnut"
+              onClick={() => {
+                setDraftSettings(settings);
+                setActiveModal('settings');
+              }}
+            >
+              <span className="clash-btn-inner">
+                <DockVsIaIcon />
+                <span>{settings.mode === 'ai' ? 'vs IA' : '2 Jog.'}</span>
+              </span>
+            </button>
+          </nav>
+        </div>
       </main>
 
       {/* Modal: Configurações */}
