@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Award,
   Check,
+  ChevronUp,
   Coins,
   Crown,
   Flame,
@@ -90,6 +91,7 @@ export default function ArenaHub({
   const [tab, setTab] = useState<HubTab>('arenas');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(progression.playerName);
+  const mapSectionRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -229,40 +231,40 @@ export default function ArenaHub({
       {/* Conteúdo rolável da aba selecionada */}
       <div className="hub-scroll">
         {tab === 'arenas' && (
-          <div className="hub-section">
-            {/* Cartão da Arena Selecionada com Castelo Isométrico + Batalhar */}
-            <div className="arena-hero-card has-castle-art">
+          <div className="lobby-flow">
+            {/* B. Seção Hero — Arena Atual (~65%-70% da viewport) */}
+            <section className="hero-arena-section" aria-label="Arena Atual">
               <img
-                src={`${basePath}/images/arena-hero-castle.jpg`}
+                src={`${basePath}/images/arena-hero-aerial.jpg`}
                 alt=""
                 aria-hidden="true"
-                className="hero-castle-bg"
+                className="hero-aerial-bg"
               />
-              <div className="hero-castle-fade" aria-hidden="true" />
+              <div className="hero-aerial-vignette" aria-hidden="true" />
 
-              <div className="arena-hero-content">
-                <div className="arena-hero-top">
-                  <div className="arena-hero-emblem" aria-hidden="true">
-                    <ArenaEmblemIcon arenaId={activeArena.id} />
-                  </div>
-                  <div className="arena-hero-info">
-                    <span className="arena-tag">ARENA {activeArena.number}</span>
-                    <h2 className="arena-hero-name">{activeArena.name.toUpperCase()}</h2>
-                    <p className="arena-hero-sub">{activeArena.subtitle}</p>
-                  </div>
-                  <div className="trophy-counter">
-                    <Trophy size={14} color="#fde047" />
-                    <span>{progression.trophies} Troféus</span>
+              {/* Banner Superior da Arena + Troféus */}
+              <div className="hero-top-banner">
+                <div className="hero-arena-plaque-frame">
+                  <div className="hero-arena-plaque">
+                    ARENA {activeArena.number} • {activeArena.name.toUpperCase()}
                   </div>
                 </div>
+                <div className="hero-trophy-pill">
+                  <Trophy size={13} color="#fde047" />
+                  <span>{progression.trophies} Troféus</span>
+                </div>
+              </div>
 
-                {/* Seleção rápida de modo/dificuldade */}
-                <div className="quick-mode-row">
+              {/* Controles sobre a base da Arena */}
+              <div className="hero-bottom-controls">
+                <div className="hero-mode-bar" role="group" aria-label="Modo e dificuldade">
                   {(['easy', 'medium', 'hard'] as Difficulty[]).map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
-                      className={`mode-chip ${mode === 'ai' && difficulty === lvl ? 'active' : ''}`}
+                      className={`hero-mode-pill ${
+                        mode === 'ai' && difficulty === lvl ? 'active' : ''
+                      }`}
                       onClick={() => onChangeModeAndDiff('ai', lvl)}
                     >
                       {lvl === 'easy' ? 'IA Fácil' : lvl === 'medium' ? 'IA Médio' : 'IA Difícil'}
@@ -270,115 +272,117 @@ export default function ArenaHub({
                   ))}
                   <button
                     type="button"
-                    className={`mode-chip ${mode === 'pvp' ? 'active' : ''}`}
+                    className={`hero-mode-pill ${mode === 'pvp' ? 'active' : ''}`}
                     onClick={() => onChangeModeAndDiff('pvp', difficulty)}
                   >
                     2 Jogadores
                   </button>
                 </div>
 
-                <div className="battle-cta-row">
-                  {hasSavedMatch && (
-                    <button
-                      type="button"
-                      className="clash-cta secondary"
-                      onClick={() => onStartBattle(true)}
-                    >
-                      <Play size={15} fill="currentColor" />
-                      <span>Continuar</span>
-                    </button>
-                  )}
+                <button
+                  type="button"
+                  className="hero-battle-cta"
+                  onClick={() => onStartBattle(false)}
+                >
+                  <Swords size={20} color="#e2e8f0" strokeWidth={2.3} />
+                  <span>BATALHAR</span>
+                  <Swords size={20} color="#e2e8f0" strokeWidth={2.3} />
+                </button>
+
+                {hasSavedMatch && (
                   <button
                     type="button"
-                    className="clash-cta primary"
-                    onClick={() => onStartBattle(false)}
+                    className="hero-resume-pill"
+                    onClick={() => onStartBattle(true)}
                   >
-                    <Swords size={18} color="#fef08a" />
-                    <span>BATALHAR NA ARENA</span>
+                    <Play size={13} fill="currentColor" />
+                    <span>Continuar partida em andamento</span>
                   </button>
-                </div>
+                )}
               </div>
-            </div>
+            </section>
 
-            {/* Mapa das Arenas Ilustrado & Traçado Sinuoso Dourado */}
-            <div className="hub-card arena-map-card">
+            {/* C. Indicador de Rolagem */}
+            <button
+              type="button"
+              className="scroll-cue-btn"
+              onClick={() =>
+                mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+            >
+              <ChevronUp size={18} color="#f5c542" strokeWidth={2.8} />
+              <span>ARRASTE PARA VER MAIS ARENAS</span>
+              <span>DESLIZE PARA VER O MAPA</span>
+            </button>
+
+            {/* D. Seção Inferior — Mapa Vertical das Arenas */}
+            <section
+              ref={mapSectionRef}
+              className="vertical-map-section"
+              aria-label="Mapa das Arenas"
+            >
               <img
                 src={`${basePath}/images/arena-map-bg.jpg`}
                 alt=""
                 aria-hidden="true"
-                className="arena-map-bg-img"
+                className="vertical-map-bg"
               />
-              <div className="arena-map-overlay" aria-hidden="true" />
+              <div className="vertical-map-fade" aria-hidden="true" />
 
-              <div className="arena-map-inner">
-                <div className="hub-card-head">
-                  <h3>MAPA DAS ARENAS</h3>
-                  <span className="hub-pill-tag">
-                    Máx: Arena {highestArena.number}
-                  </span>
+              <div className="vertical-map-inner">
+                <div className="vertical-map-header">
+                  <span>MAPA DAS ARENAS</span>
+                  <span className="hub-pill-tag">Máx: Arena {highestArena.number}</span>
                 </div>
 
-                <div className="arena-trail-container">
-                  {/* Traçado SVG sinuoso dourado conectando as 5 Arenas */}
+                <div className="vertical-trail-wrap">
                   <svg
-                    className="arena-trail-svg"
+                    className="vertical-trail-svg"
                     viewBox="0 0 320 420"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
                     <path
-                      d="M 110 42 C 235 76, 235 120, 210 128 C 125 155, 85 182, 110 214 C 145 250, 235 268, 210 300 C 180 335, 95 352, 110 386"
+                      d="M 155 10 C 245 55, 240 105, 165 145 C 85 185, 85 235, 175 275 C 245 310, 235 365, 130 410"
                       fill="none"
-                      stroke="rgba(253, 224, 71, 0.35)"
-                      strokeWidth="7"
-                      strokeDasharray="10 8"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M 110 42 C 235 76, 235 120, 210 128 C 125 155, 85 182, 110 214 C 145 250, 235 268, 210 300 C 180 335, 95 352, 110 386"
-                      fill="none"
-                      stroke="#fde047"
+                      stroke="rgba(245, 197, 66, 0.78)"
                       strokeWidth="4.5"
+                      strokeDasharray="9 8"
                       strokeLinecap="round"
-                      strokeDasharray="580"
-                      strokeDashoffset={Math.max(
-                        0,
-                        580 - ((highestArena.number - 1) / (ARENAS.length - 1)) * 580
-                      )}
                     />
                   </svg>
 
-                  <div className="arena-trail-nodes">
-                    {ARENAS.map((arena, idx) => {
+                  <div className="vertical-arena-list">
+                    {ARENAS.filter((a) => a.id !== activeArena.id).map((arena, idx) => {
                       const unlocked = progression.trophies >= arena.minTrophies;
-                      const selected = progression.selectedArena === arena.id;
                       const alignRight = idx % 2 === 1;
                       return (
                         <button
                           key={arena.id}
                           type="button"
                           onClick={() => handleSelectArena(arena.id, arena.minTrophies)}
-                          className={`arena-node ${alignRight ? 'right' : 'left'} ${
+                          className={`map-arena-card ${alignRight ? 'right' : 'left'} ${
                             unlocked ? 'unlocked' : 'locked'
-                          } ${selected ? 'selected' : ''}`}
+                          }`}
                         >
-                          <div className="arena-node-emblem">
+                          <div className="map-arena-emblem">
                             <ArenaEmblemIcon arenaId={arena.id} />
                             {!unlocked && (
-                              <div className="node-lock">
-                                <Lock size={13} />
-                              </div>
+                              <span className="node-lock">
+                                <Lock size={12} />
+                              </span>
                             )}
                           </div>
-                          <div className="arena-node-meta">
-                            <span className="node-title">
-                              {arena.number}. {arena.name.toUpperCase()}
-                            </span>
-                            <span className="node-req">
-                              {selected ? (
-                                <span className="node-active-badge">✓ Em Uso</span>
-                              ) : unlocked ? (
-                                'Desbloqueada • Toque para usar'
+                          <div className="map-arena-meta">
+                            <span className="map-arena-num">ARENA {arena.number}</span>
+                            <strong className="map-arena-name">
+                              {arena.name.toUpperCase()}
+                            </strong>
+                            <span className="map-arena-req">
+                              {unlocked ? (
+                                <span className="node-active-badge">
+                                  Desbloqueada • Toque para ativar
+                                </span>
                               ) : (
                                 `🔒 ${arena.minTrophies} Troféus`
                               )}
@@ -390,7 +394,7 @@ export default function ArenaHub({
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         )}
 
@@ -717,55 +721,69 @@ export default function ArenaHub({
         )}
       </div>
 
-      {/* Barra de Abas Inferior do Menu Principal (estilo Clash Royale) */}
-      <nav className="hub-tabbar" aria-label="Navegação do Menu">
-        <button
-          type="button"
-          className={`hub-tab-btn ${tab === 'arenas' ? 'active' : ''}`}
-          onClick={() => setTab('arenas')}
-        >
-          <Swords size={22} color={tab === 'arenas' ? '#fef08a' : '#cbd5e1'} />
-          <span>Arenas</span>
-        </button>
+      {/* E. Barra de Navegação Inferior Fixa (5 botões metálicos/madeira com borda dourada) */}
+      <div className="bottom-dock">
+        <nav className="action-bar" aria-label="Navegação do Menu">
+          <button
+            type="button"
+            className={`clash-btn ${tab === 'arenas' ? 'blue' : 'walnut'}`}
+            onClick={() => setTab('arenas')}
+          >
+            <span className="clash-btn-inner">
+              <Swords size={21} color={tab === 'arenas' ? '#fef08a' : '#e2e8f0'} />
+              <span>Arenas</span>
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className={`hub-tab-btn ${tab === 'journey' ? 'active' : ''}`}
-          onClick={() => setTab('journey')}
-        >
-          {claimableJourneyCount > 0 && <span className="hub-tab-badge">{claimableJourneyCount}</span>}
-          <Trophy size={22} color="#fde047" />
-          <span>Jornada</span>
-        </button>
+          <button
+            type="button"
+            className={`clash-btn ${tab === 'journey' ? 'blue' : 'walnut'}`}
+            onClick={() => setTab('journey')}
+          >
+            <span className="clash-btn-inner">
+              {claimableJourneyCount > 0 && (
+                <span className="dock-badge">{claimableJourneyCount}</span>
+              )}
+              <Trophy size={21} color="#fde047" />
+              <span>Jornada</span>
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className={`hub-tab-btn ${tab === 'shop' ? 'active' : ''}`}
-          onClick={() => setTab('shop')}
-        >
-          <HubTabShopIcon />
-          <span>Loja</span>
-        </button>
+          <button
+            type="button"
+            className={`clash-btn ${tab === 'shop' ? 'blue' : 'walnut'}`}
+            onClick={() => setTab('shop')}
+          >
+            <span className="clash-btn-inner">
+              <HubTabShopIcon />
+              <span>Loja</span>
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className={`hub-tab-btn ${tab === 'vault' ? 'active' : ''}`}
-          onClick={() => setTab('vault')}
-        >
-          {readyChestsCount > 0 && <span className="hub-tab-badge">{readyChestsCount}</span>}
-          <HubTabVaultIcon />
-          <span>Cofre</span>
-        </button>
+          <button
+            type="button"
+            className={`clash-btn ${tab === 'vault' ? 'blue' : 'walnut'}`}
+            onClick={() => setTab('vault')}
+          >
+            <span className="clash-btn-inner">
+              {readyChestsCount > 0 && <span className="dock-badge">{readyChestsCount}</span>}
+              <HubTabVaultIcon />
+              <span>Cofre</span>
+            </span>
+          </button>
 
-        <button
-          type="button"
-          className={`hub-tab-btn ${tab === 'profile' ? 'active' : ''}`}
-          onClick={() => setTab('profile')}
-        >
-          <HubTabProfileIcon />
-          <span>Perfil</span>
-        </button>
-      </nav>
+          <button
+            type="button"
+            className={`clash-btn ${tab === 'profile' ? 'blue' : 'walnut'}`}
+            onClick={() => setTab('profile')}
+          >
+            <span className="clash-btn-inner">
+              <HubTabProfileIcon />
+              <span>Perfil</span>
+            </span>
+          </button>
+        </nav>
+      </div>
     </div>
   );
 }
