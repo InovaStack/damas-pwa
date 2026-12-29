@@ -14,6 +14,7 @@ import {
   Lock,
   Play,
   Settings,
+  Shield,
   Sparkles,
   Swords,
   Trophy,
@@ -21,11 +22,12 @@ import {
 } from 'lucide-react';
 import {
   ACHIEVEMENTS,
-  ARENAS,
+  ARENAS_CONFIG,
   JOURNEY_NODES,
   SHOP_ITEMS,
   claimJourneyReward,
-  getHighestUnlockedArena,
+  getArenaByNumber,
+  getNextArena,
   getPlayerLevel,
   openVaultChest,
   purchaseShopItem,
@@ -51,6 +53,8 @@ export type HubTab = 'arenas' | 'journey' | 'shop' | 'vault' | 'profile';
 interface ArenaHubProps {
   progression: PlayerProgression;
   onUpdateProgression: (next: PlayerProgression) => void;
+  tab: HubTab;
+  onTabChange: (tab: HubTab) => void;
   mode: 'ai' | 'pvp';
   difficulty: Difficulty;
   hasSavedMatch: boolean;
@@ -85,6 +89,8 @@ function AvatarBadge({ avatarId }: { avatarId: AvatarId }) {
 export default function ArenaHub({
   progression,
   onUpdateProgression,
+  tab,
+  onTabChange,
   mode,
   difficulty,
   hasSavedMatch,
@@ -96,7 +102,6 @@ export default function ArenaHub({
   onInstallApp,
   isOffline,
 }: ArenaHubProps) {
-  const [tab, setTab] = useState<HubTab>('arenas');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(progression.playerName);
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
@@ -109,13 +114,30 @@ export default function ArenaHub({
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
   const level = getPlayerLevel(progression.trophies, progression.stats.wins);
   const activeArena =
-    ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
-  const highestArena = getHighestUnlockedArena(progression.trophies);
+    ARENAS_CONFIG.find((a) => a.id === progression.selectedArena) ||
+    getArenaByNumber(progression.currentArenaId);
+  const currentRankedArena = getArenaByNumber(progression.currentArenaId);
+  const nextArena = getNextArena(progression.currentArenaId);
+
+  const floorTrophies = currentRankedArena.minTrophies;
+  const nextCutTrophies = nextArena ? nextArena.minTrophies : currentRankedArena.minTrophies;
+  const trophyProgressPct = nextArena
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          ((progression.trophies - floorTrophies) / Math.max(1, nextCutTrophies - floorTrophies)) *
+            100
+        )
+      )
+    : 100;
 
   const claimableJourneyCount = JOURNEY_NODES.filter(
-    (n) => progression.trophies >= n.trophies && !progression.claimedJourneyIds.includes(n.id)
+    (n) =>
+      progression.trophies >= n.trophies &&
+      !progression.claimedJourneyIds.includes(n.id) &&
+      !progression.claimedJourneyMilestones.includes(n.trophies)
   ).length;
-  const readyChestsCount = progression.chests.filter((c) => c.unlocked && !c.opened).length;
 
   const handleSelectArena = (arenaId: ArenaId, minTrophies: number) => {
     if (progression.trophies < minTrophies) {
@@ -275,6 +297,24 @@ export default function ArenaHub({
                   <div className="hero-trophy-pill">
                     <Trophy size={13} color="#fde047" />
                     <span>{progression.trophies} Troféus</span>
+                    {progression.demotionShieldRemaining > 0 && (
+                      <span className="hero-shield-tag" title="Escudo contra rebaixamento">
+                        <Shield size={11} color="#38bdf8" /> {progression.demotionShieldRemaining}
+                      </span>
+                    )}
+                  </div>
+                  <div className="hero-trophy-progress-wrap" aria-label="Progresso de troféus">
+                    <div className="hero-trophy-bar">
+                      <div
+                        className="hero-trophy-bar-fill"
+                        style={{ width: `${trophyProgressPct}%` }}
+                      />
+                    </div>
+                    <span className="hero-trophy-bar-label">
+                      {nextArena
+                        ? `${progression.trophies} / ${nextCutTrophies}`
+                        : `${progression.trophies} 🏆 Máx.`}
+                    </span>
                   </div>
                 </div>
 
@@ -366,18 +406,18 @@ export default function ArenaHub({
               <div className="vertical-map-inner">
                 <div className="vertical-map-header">
                   <span>MAPA DAS ARENAS</span>
-                  <span className="hub-pill-tag">Máx: Arena {highestArena.number}</span>
+                  <span className="hub-pill-tag">Máx: Arena {progression.highestArenaId}</span>
                 </div>
 
                 <div className="vertical-trail-wrap">
                   <svg
                     className="vertical-trail-svg"
-                    viewBox="0 0 320 420"
+                    viewBox="0 0 320 460"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
                     <path
-                      d="M 155 10 C 245 55, 240 105, 165 145 C 85 185, 85 235, 175 275 C 245 310, 235 365, 130 410"
+                      d="M 115 24 C 235 65, 235 110, 195 130 C 110 175, 85 215, 130 245 C 235 290, 235 335, 185 365 C 125 395, 105 425, 125 445"
                       fill="none"
                       stroke="rgba(245, 197, 66, 0.78)"
                       strokeWidth="4.5"
@@ -387,8 +427,11 @@ export default function ArenaHub({
                   </svg>
 
                   <div className="vertical-arena-list">
-                    {ARENAS.filter((a) => a.id !== activeArena.id).map((arena, idx) => {
+                    {ARENAS_CONFIG.map((arena, idx) => {
                       const unlocked = progression.trophies >= arena.minTrophies;
+                      const isCurrent = arena.number === progression.currentArenaId;
+                      const isHighest = arena.number === progression.highestArenaId;
+                      const isSelected = arena.id === progression.selectedArena;
                       const alignRight = idx % 2 === 1;
                       return (
                         <button
@@ -397,7 +440,7 @@ export default function ArenaHub({
                           onClick={() => handleSelectArena(arena.id, arena.minTrophies)}
                           className={`map-arena-card ${alignRight ? 'right' : 'left'} ${
                             unlocked ? 'unlocked' : 'locked'
-                          }`}
+                          } ${isSelected ? 'selected' : ''}`}
                         >
                           <div className="map-arena-emblem">
                             <ArenaEmblemIcon arenaId={arena.id} />
@@ -408,15 +451,21 @@ export default function ArenaHub({
                             )}
                           </div>
                           <div className="map-arena-meta">
-                            <span className="map-arena-num">ARENA {arena.number}</span>
+                            <div className="map-arena-top-tags">
+                              <span className="map-arena-num">ARENA {arena.number}</span>
+                              {isCurrent && <span className="map-badge current">Atual</span>}
+                              {isHighest && (
+                                <span className="map-badge highest">Máx. Alcançada</span>
+                              )}
+                            </div>
                             <strong className="map-arena-name">
                               {arena.name.toUpperCase()}
                             </strong>
                             <span className="map-arena-req">
-                              {unlocked ? (
-                                <span className="node-active-badge">
-                                  Desbloqueada • Toque para ativar
-                                </span>
+                              {isSelected ? (
+                                <span className="node-active-badge">✓ Em Uso no Tabuleiro</span>
+                              ) : unlocked ? (
+                                `${arena.minTrophies} Troféus • Toque para ativar`
                               ) : (
                                 `🔒 ${arena.minTrophies} Troféus`
                               )}
@@ -684,7 +733,7 @@ export default function ArenaHub({
                     </button>
                   </div>
                   <span className="profile-sub">
-                    Nível {level} • {progression.trophies} Troféus (Recorde: {progression.bestTrophies})
+                    Nível {level} • {progression.trophies} Troféus (Recorde: {progression.highestTrophies})
                   </span>
                 </div>
               </div>
@@ -769,7 +818,7 @@ export default function ArenaHub({
           <button
             type="button"
             className={`clash-btn ${tab === 'arenas' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('arenas')}
+            onClick={() => onTabChange('arenas')}
           >
             <span className="clash-btn-inner">
               <Swords size={21} color={tab === 'arenas' ? '#fef08a' : '#e2e8f0'} />
@@ -780,7 +829,7 @@ export default function ArenaHub({
           <button
             type="button"
             className={`clash-btn ${tab === 'journey' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('journey')}
+            onClick={() => onTabChange('journey')}
           >
             <span className="clash-btn-inner">
               {claimableJourneyCount > 0 && (
@@ -794,7 +843,7 @@ export default function ArenaHub({
           <button
             type="button"
             className={`clash-btn ${tab === 'shop' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('shop')}
+            onClick={() => onTabChange('shop')}
           >
             <span className="clash-btn-inner">
               <HubTabShopIcon />
@@ -805,10 +854,12 @@ export default function ArenaHub({
           <button
             type="button"
             className={`clash-btn ${tab === 'vault' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('vault')}
+            onClick={() => onTabChange('vault')}
           >
             <span className="clash-btn-inner">
-              {readyChestsCount > 0 && <span className="dock-badge">{readyChestsCount}</span>}
+              {progression.pendingChests > 0 && (
+                <span className="dock-badge">{progression.pendingChests}</span>
+              )}
               <HubTabVaultIcon />
               <span>Cofre</span>
             </span>
@@ -817,7 +868,7 @@ export default function ArenaHub({
           <button
             type="button"
             className={`clash-btn ${tab === 'profile' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('profile')}
+            onClick={() => onTabChange('profile')}
           >
             <span className="clash-btn-inner">
               <HubTabProfileIcon />

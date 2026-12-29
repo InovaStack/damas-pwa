@@ -30,13 +30,16 @@ import {
 } from '../lib/engine.ts';
 import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
-import ArenaHub from './ArenaHub.tsx';
+import ArenaHub, { type HubTab } from './ArenaHub.tsx';
 import {
-  ARENAS,
+  ARENAS_CONFIG,
+  LEGACY_PROGRESSION_KEY,
   PROGRESSION_STORAGE_KEY,
   createInitialProgression,
-  recordMatchOutcome,
+  migrateProgression,
+  resolveMatchTrophies,
   type PlayerProgression,
+  type RankedMode,
 } from '../lib/progression.ts';
 import {
   BlackCrestEmblem,
@@ -99,6 +102,7 @@ const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
 export default function DamasGame() {
   const [screen, setScreen] = useState<'hub' | 'game'>('hub');
+  const [hubTab, setHubTab] = useState<HubTab>('arenas');
   const [progression, setProgression] = useState<PlayerProgression>(() =>
     createInitialProgression()
   );
@@ -106,7 +110,12 @@ export default function DamasGame() {
     deltaTrophies: number;
     deltaGold: number;
     deltaGems: number;
-    unlockedArenaName: string | null;
+    streakBonus: number;
+    winStreak: number;
+    shieldUsed: boolean;
+    shieldPreventedDemotion: boolean;
+    shieldRemaining: number;
+    promotedArenaName: string | null;
   } | null>(null);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [draftSettings, setDraftSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
@@ -159,12 +168,12 @@ export default function DamasGame() {
     setDraftSettings(loadedSettings);
 
     try {
-      const rawProg = localStorage.getItem(PROGRESSION_STORAGE_KEY);
+      const rawProg =
+        localStorage.getItem(PROGRESSION_STORAGE_KEY) ||
+        localStorage.getItem(LEGACY_PROGRESSION_KEY);
       if (rawProg) {
         const parsedProg = JSON.parse(rawProg);
-        if (parsedProg && typeof parsedProg.trophies === 'number') {
-          setProgression({ ...createInitialProgression(), ...parsedProg });
-        }
+        setProgression(migrateProgression(parsedProg));
       }
     } catch {
       // ignore
@@ -361,10 +370,19 @@ export default function DamasGame() {
           : next.winner === cfg.humanColor
           ? 'win'
           : 'loss';
-      const rewardRes = recordMatchOutcome(progressionRef.current, {
+
+      const rankedMode: RankedMode =
+        cfg.mode === 'pvp'
+          ? 'local_2p'
+          : cfg.difficulty === 'easy'
+          ? 'ai_easy'
+          : cfg.difficulty === 'hard'
+          ? 'ai_hard'
+          : 'ai_medium';
+
+      const rewardRes = resolveMatchTrophies(progressionRef.current, {
         outcome,
-        difficulty: cfg.difficulty,
-        mode: cfg.mode,
+        rankedMode,
         capturesByHuman: matchCapturesRef.current,
         kingsByHuman: matchKingsRef.current,
       });
@@ -373,8 +391,13 @@ export default function DamasGame() {
         deltaTrophies: rewardRes.deltaTrophies,
         deltaGold: rewardRes.deltaGold,
         deltaGems: rewardRes.deltaGems,
-        unlockedArenaName: rewardRes.unlockedArena
-          ? `Arena ${rewardRes.unlockedArena.number}: ${rewardRes.unlockedArena.name}`
+        streakBonus: rewardRes.streakBonus,
+        winStreak: rewardRes.next.winStreak,
+        shieldUsed: rewardRes.shieldUsed,
+        shieldPreventedDemotion: rewardRes.shieldPreventedDemotion,
+        shieldRemaining: rewardRes.next.demotionShieldRemaining,
+        promotedArenaName: rewardRes.promotedToArena
+          ? `Arena ${rewardRes.promotedToArena.number} • ${rewardRes.promotedToArena.name}`
           : null,
       });
       setTimeout(() => setActiveModal('gameover'), 360);
@@ -561,7 +584,7 @@ export default function DamasGame() {
 
   const handleStartFromHub = (resumeSaved: boolean) => {
     const activeArena =
-      ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
+      ARENAS_CONFIG.find((a) => a.id === progression.selectedArena) || ARENAS_CONFIG[0];
     const nextCfg: GameSettings = { ...settings, theme: activeArena.themeKey };
     setSettings(nextCfg);
     setDraftSettings(nextCfg);
@@ -641,7 +664,7 @@ export default function DamasGame() {
   };
 
   const activeArenaObj =
-    ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
+    ARENAS_CONFIG.find((a) => a.id === progression.selectedArena) || ARENAS_CONFIG[0];
   const hasSavedMatch = gameState.ply > 0 && !gameState.winner;
 
   const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
@@ -714,6 +737,8 @@ export default function DamasGame() {
         <ArenaHub
           progression={progression}
           onUpdateProgression={setProgression}
+          tab={hubTab}
+          onTabChange={setHubTab}
           mode={settings.mode}
           difficulty={settings.difficulty}
           hasSavedMatch={hasSavedMatch}
@@ -1419,16 +1444,54 @@ export default function DamasGame() {
             {matchRewards && (
               <div className="rewards-banner">
                 <span>
-                  {matchRewards.deltaTrophies >= 0 ? `+${matchRewards.deltaTrophies}` : matchRewards.deltaTrophies} 🏆
+                  {matchRewards.deltaTrophies > 0
+                    ? `+${matchRewards.deltaTrophies}`
+                    : matchRewards.deltaTrophies}{' '}
+                  🏆
                 </span>
                 <span>+{matchRewards.deltaGold} 🪙</span>
                 {matchRewards.deltaGems > 0 && <span>+{matchRewards.deltaGems} 💎</span>}
-                {matchRewards.unlockedArenaName && (
-                  <strong className="unlocked-arena-note">
-                    Nova Arena: {matchRewards.unlockedArenaName}!
-                  </strong>
+
+                {matchRewards.winStreak > 0 && settings.mode === 'ai' && (
+                  <div className="streak-notice">
+                    🔥 Sequência: {matchRewards.winStreak} vitória(s)
+                    {matchRewards.streakBonus > 0 ? ` (+${matchRewards.streakBonus} 🏆 bônus!)` : ''}
+                  </div>
+                )}
+
+                {matchRewards.shieldUsed && (
+                  <div className="shield-notice">
+                    🛡️{' '}
+                    {matchRewards.shieldPreventedDemotion
+                      ? 'Escudo da Arena impediu sua queda de divisão!'
+                      : 'Escudo da Arena ativado na derrota.'}{' '}
+                    ({matchRewards.shieldRemaining} restante
+                    {matchRewards.shieldRemaining === 1 ? '' : 's'})
+                  </div>
+                )}
+
+                {matchRewards.promotedArenaName && (
+                  <div className="promotion-banner">
+                    🎉 Promovido para {matchRewards.promotedArenaName}! Escudo de 2 derrotas e +1
+                    Baú no Cofre!
+                  </div>
                 )}
               </div>
+            )}
+
+            {progression.pendingChests > 0 && (
+              <button
+                type="button"
+                className="btn-full gold"
+                onClick={() => {
+                  setActiveModal(null);
+                  setHubTab('vault');
+                  setScreen('hub');
+                }}
+              >
+                Abrir Cofre ({progression.pendingChests} Baú
+                {progression.pendingChests > 1 ? 's' : ''})
+              </button>
             )}
             <button type="button" className="btn-full" onClick={() => startNewGame()}>
               Jogar Novamente
@@ -1438,6 +1501,7 @@ export default function DamasGame() {
               className="btn-full secondary"
               onClick={() => {
                 setActiveModal(null);
+                setHubTab('arenas');
                 setScreen('hub');
               }}
             >

@@ -1,13 +1,17 @@
+export type ArenaNumber = 1 | 2 | 3 | 4 | 5;
 export type ArenaId = 'arena1' | 'arena2' | 'arena3' | 'arena4' | 'arena5';
 export type PieceStyleId = 'classic_gold' | 'sapphire_steel' | 'imperial_gold' | 'arcane_frost';
 export type AvatarId = 'shield' | 'viking' | 'crown' | 'swords';
+export type RankedMode = 'ai_easy' | 'ai_medium' | 'ai_hard' | 'local_2p';
 
 export interface ArenaDef {
   id: ArenaId;
-  number: number;
+  number: ArenaNumber;
   name: string;
   subtitle: string;
   minTrophies: number;
+  baseWin: number;
+  loss: number;
   themeKey: 'arena' | 'navy' | 'wood';
   accentColor: string;
   boardLight: string;
@@ -58,21 +62,28 @@ export interface AchievementDef {
 }
 
 export interface PlayerProgression {
+  schemaVersion: number;
   playerName: string;
   title: string;
   unlockedTitles: string[];
   avatarId: AvatarId;
   unlockedAvatars: AvatarId[];
   trophies: number;
-  bestTrophies: number;
+  highestTrophies: number;
+  currentArenaId: ArenaNumber;
+  highestArenaId: ArenaNumber;
+  winStreak: number;
+  demotionShieldRemaining: number;
+  claimedJourneyMilestones: number[];
+  claimedJourneyIds: string[];
+  pendingChests: number;
   gold: number;
   gems: number;
   selectedArena: ArenaId;
   selectedPieceStyle: PieceStyleId;
   unlockedPieceStyles: PieceStyleId[];
-  claimedJourneyIds: string[];
   chests: VaultChest[];
-  victoryChestProgress: number; // 0..3 vitórias para ganhar um Baú Real
+  victoryChestProgress: number;
   stats: {
     matches: number;
     wins: number;
@@ -80,18 +91,23 @@ export interface PlayerProgression {
     losses: number;
     captures: number;
     kings: number;
-    streak: number;
     bestStreak: number;
   };
 }
 
-export const ARENAS: ArenaDef[] = [
+export const PROGRESSION_SCHEMA_VERSION = 2;
+export const PROGRESSION_STORAGE_KEY = 'damas_king_progression_v2';
+export const LEGACY_PROGRESSION_KEY = 'damas_king_progression_v1';
+
+export const ARENAS_CONFIG: ArenaDef[] = [
   {
     id: 'arena1',
     number: 1,
     name: 'Pátio Real',
     subtitle: 'Pedra & Azul Real',
     minTrophies: 0,
+    baseWin: 25,
+    loss: -10,
     themeKey: 'arena',
     accentColor: '#3b82f6',
     boardLight: '#e6dfd1',
@@ -104,6 +120,8 @@ export const ARENAS: ArenaDef[] = [
     name: 'Fortaleza Safira',
     subtitle: 'Gelo & Azul Marinho',
     minTrophies: 80,
+    baseWin: 30,
+    loss: -14,
     themeKey: 'navy',
     accentColor: '#38bdf8',
     boardLight: '#d7e2f2',
@@ -116,6 +134,8 @@ export const ARENAS: ArenaDef[] = [
     name: 'Taberna de Carvalho',
     subtitle: 'Madeira Nobre & Bronze',
     minTrophies: 200,
+    baseWin: 35,
+    loss: -18,
     themeKey: 'wood',
     accentColor: '#f59e0b',
     boardLight: '#ebd2aa',
@@ -128,6 +148,8 @@ export const ARENAS: ArenaDef[] = [
     name: 'Cidadela Dourada',
     subtitle: 'Ouro Imperial & Ardósia',
     minTrophies: 380,
+    baseWin: 40,
+    loss: -22,
     themeKey: 'arena',
     accentColor: '#fbbf24',
     boardLight: '#f3e7c9',
@@ -140,6 +162,8 @@ export const ARENAS: ArenaDef[] = [
     name: 'Trono Lendário',
     subtitle: 'Mestre da Arena 8×8',
     minTrophies: 600,
+    baseWin: 45,
+    loss: -26,
     themeKey: 'navy',
     accentColor: '#a855f7',
     boardLight: '#e2e8f0',
@@ -147,6 +171,8 @@ export const ARENAS: ArenaDef[] = [
     rewardGold: 300,
   },
 ];
+
+export const ARENAS = ARENAS_CONFIG;
 
 export const JOURNEY_NODES: JourneyNode[] = [
   { id: 'j0', trophies: 0, title: 'Início da Jornada', rewardType: 'arena', arenaId: 'arena1', label: 'Arena 1: Pátio Real' },
@@ -253,23 +279,28 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
 ];
 
-export const PROGRESSION_STORAGE_KEY = 'damas_king_progression_v1';
-
 export function createInitialProgression(): PlayerProgression {
   return {
+    schemaVersion: PROGRESSION_SCHEMA_VERSION,
     playerName: 'Comandante',
     title: 'Recruta da Arena',
     unlockedTitles: ['Recruta da Arena'],
     avatarId: 'shield',
     unlockedAvatars: ['shield', 'swords'],
     trophies: 0,
-    bestTrophies: 0,
+    highestTrophies: 0,
+    currentArenaId: 1,
+    highestArenaId: 1,
+    winStreak: 0,
+    demotionShieldRemaining: 0,
+    claimedJourneyMilestones: [0],
+    claimedJourneyIds: ['j0'],
+    pendingChests: 1,
     gold: 250,
     gems: 20,
     selectedArena: 'arena1',
     selectedPieceStyle: 'classic_gold',
     unlockedPieceStyles: ['classic_gold'],
-    claimedJourneyIds: ['j0'],
     chests: [
       {
         id: 'starter_chest',
@@ -280,17 +311,6 @@ export function createInitialProgression(): PlayerProgression {
         gemsMin: 5,
         gemsMax: 8,
         unlocked: true,
-        opened: false,
-      },
-      {
-        id: 'silver_chest',
-        name: 'Baú da Fortaleza',
-        rarity: 'prata',
-        goldMin: 140,
-        goldMax: 190,
-        gemsMin: 8,
-        gemsMax: 14,
-        unlocked: false,
         opened: false,
       },
       {
@@ -313,96 +333,228 @@ export function createInitialProgression(): PlayerProgression {
       losses: 0,
       captures: 0,
       kings: 0,
-      streak: 0,
       bestStreak: 0,
     },
   };
 }
 
+export function migrateProgression(raw: unknown): PlayerProgression {
+  const base = createInitialProgression();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
+  const trophies = typeof r.trophies === 'number' && r.trophies >= 0 ? r.trophies : base.trophies;
+  const highestArena = getHighestUnlockedArena(
+    typeof r.highestTrophies === 'number'
+      ? r.highestTrophies
+      : typeof r.bestTrophies === 'number'
+      ? (r.bestTrophies as number)
+      : trophies
+  );
+  const curArena = getHighestUnlockedArena(trophies);
+  const legacyStats = (r.stats && typeof r.stats === 'object' ? r.stats : {}) as Record<
+    string,
+    number
+  >;
+  const chests = Array.isArray(r.chests) ? (r.chests as VaultChest[]) : base.chests;
+  const computedPending = chests.filter((c) => c.unlocked && !c.opened).length;
+
+  return {
+    ...base,
+    ...(r as Partial<PlayerProgression>),
+    schemaVersion: PROGRESSION_SCHEMA_VERSION,
+    trophies,
+    highestTrophies: Math.max(
+      trophies,
+      typeof r.highestTrophies === 'number'
+        ? r.highestTrophies
+        : typeof r.bestTrophies === 'number'
+        ? (r.bestTrophies as number)
+        : 0
+    ),
+    currentArenaId: curArena.number,
+    highestArenaId: Math.max(
+      highestArena.number,
+      typeof r.highestArenaId === 'number' ? r.highestArenaId : 1
+    ) as ArenaNumber,
+    winStreak:
+      typeof r.winStreak === 'number'
+        ? r.winStreak
+        : typeof legacyStats.streak === 'number'
+        ? legacyStats.streak
+        : 0,
+    demotionShieldRemaining:
+      typeof r.demotionShieldRemaining === 'number' ? r.demotionShieldRemaining : 0,
+    pendingChests: typeof r.pendingChests === 'number' ? r.pendingChests : computedPending,
+    claimedJourneyMilestones: Array.isArray(r.claimedJourneyMilestones)
+      ? (r.claimedJourneyMilestones as number[])
+      : base.claimedJourneyMilestones,
+    chests,
+    stats: {
+      ...base.stats,
+      ...legacyStats,
+    },
+  };
+}
+
+export function getArenaByNumber(num: ArenaNumber): ArenaDef {
+  return ARENAS_CONFIG.find((a) => a.number === num) || ARENAS_CONFIG[0];
+}
+
 export function getUnlockedArenas(trophies: number): ArenaDef[] {
-  return ARENAS.filter((a) => trophies >= a.minTrophies);
+  return ARENAS_CONFIG.filter((a) => trophies >= a.minTrophies);
 }
 
 export function getHighestUnlockedArena(trophies: number): ArenaDef {
   const unlocked = getUnlockedArenas(trophies);
-  return unlocked[unlocked.length - 1] || ARENAS[0];
+  return unlocked[unlocked.length - 1] || ARENAS_CONFIG[0];
+}
+
+export function getNextArena(currentNumber: ArenaNumber): ArenaDef | null {
+  return ARENAS_CONFIG.find((a) => a.number === currentNumber + 1) || null;
 }
 
 export function getPlayerLevel(trophies: number, wins: number): number {
   return Math.max(1, Math.floor((trophies + wins * 25) / 80) + 1);
 }
 
-export function recordMatchOutcome(
-  prev: PlayerProgression,
-  params: {
-    outcome: 'win' | 'loss' | 'draw';
-    difficulty: 'easy' | 'medium' | 'hard';
-    mode: 'ai' | 'pvp';
-    capturesByHuman: number;
-    kingsByHuman: number;
-  }
-): {
+const MODE_MULTIPLIER: Record<RankedMode, number> = {
+  ai_easy: 0.6,
+  ai_medium: 1.0,
+  ai_hard: 1.35,
+  local_2p: 0,
+};
+
+export interface MatchResolutionResult {
   next: PlayerProgression;
   deltaTrophies: number;
   deltaGold: number;
   deltaGems: number;
-  unlockedArena: ArenaDef | null;
-} {
-  const trophyTable = {
-    easy: { win: 20, draw: 6, loss: -8 },
-    medium: { win: 32, draw: 10, loss: -12 },
-    hard: { win: 48, draw: 15, loss: -15 },
-  };
-  const goldTable = {
-    easy: { win: 45, draw: 15, loss: 10 },
-    medium: { win: 75, draw: 25, loss: 15 },
-    hard: { win: 120, draw: 40, loss: 20 },
-  };
+  streakBonus: number;
+  shieldUsed: boolean;
+  shieldPreventedDemotion: boolean;
+  promotedToArena: ArenaDef | null;
+}
 
-  const diff = params.difficulty;
-  const rawTrophies =
-    params.mode === 'pvp'
-      ? params.outcome === 'win'
-        ? 15
-        : 8
-      : trophyTable[diff][params.outcome];
-
-  const nextTrophies = Math.max(0, prev.trophies + rawTrophies);
-  const deltaTrophies = nextTrophies - prev.trophies;
-  const deltaGold =
-    params.mode === 'pvp'
-      ? 25
-      : goldTable[diff][params.outcome] + params.capturesByHuman * 3;
-  const deltaGems = params.outcome === 'win' && diff === 'hard' ? 3 : params.outcome === 'win' ? 1 : 0;
-
-  const nextStreak = params.outcome === 'win' ? prev.stats.streak + 1 : 0;
-  const nextBestStreak = Math.max(prev.stats.bestStreak, nextStreak);
-
-  let nextVictoryProgress = prev.victoryChestProgress + (params.outcome === 'win' ? 1 : 0);
-  const nextChests = prev.chests.map((c) => ({ ...c }));
-
-  // Desbloqueia baús do cofre conforme vitórias
-  if (params.outcome === 'win') {
-    const silver = nextChests.find((c) => c.id === 'silver_chest');
-    if (silver && !silver.unlocked) silver.unlocked = true;
+/**
+ * Resolve o resultado pós-partida conforme as regras de troféus, multiplicadores,
+ * sequência de vitórias, escudo de rebaixamento e promoção de Arena.
+ */
+export function resolveMatchTrophies(
+  prev: PlayerProgression,
+  params: {
+    outcome: 'win' | 'loss' | 'draw';
+    rankedMode: RankedMode;
+    capturesByHuman: number;
+    kingsByHuman: number;
   }
+): MatchResolutionResult {
+  const currentArena = getArenaByNumber(prev.currentArenaId);
+  const mult = MODE_MULTIPLIER[params.rankedMode];
+  const isLocal2P = params.rankedMode === 'local_2p';
+
+  let nextTrophies = prev.trophies;
+  let deltaTrophies = 0;
+  let streakBonus = 0;
+  let nextWinStreak = prev.winStreak;
+  let nextShield = prev.demotionShieldRemaining;
+  let shieldUsed = false;
+  let shieldPreventedDemotion = false;
+
+  if (!isLocal2P) {
+    if (params.outcome === 'win') {
+      streakBonus = prev.winStreak >= 2 ? 5 : 0;
+      deltaTrophies = Math.round(currentArena.baseWin * mult) + streakBonus;
+      nextTrophies = prev.trophies + deltaTrophies;
+      nextWinStreak = prev.winStreak + 1;
+    } else if (params.outcome === 'loss') {
+      nextWinStreak = 0;
+      if (prev.demotionShieldRemaining > 0) {
+        shieldUsed = true;
+        nextShield = prev.demotionShieldRemaining - 1;
+        const rawCandidate = prev.trophies + currentArena.loss;
+        if (rawCandidate < currentArena.minTrophies) {
+          shieldPreventedDemotion = true;
+        }
+        nextTrophies = Math.max(currentArena.minTrophies, rawCandidate);
+        deltaTrophies = nextTrophies - prev.trophies;
+      } else {
+        nextTrophies = Math.max(0, prev.trophies + currentArena.loss);
+        deltaTrophies = nextTrophies - prev.trophies;
+      }
+    } else {
+      deltaTrophies = 0;
+    }
+  }
+
+  // Recompensas de Ouro & Gemas
+  const goldBase: Record<RankedMode, Record<'win' | 'loss' | 'draw', number>> = {
+    ai_easy: { win: 45, draw: 15, loss: 10 },
+    ai_medium: { win: 75, draw: 25, loss: 15 },
+    ai_hard: { win: 120, draw: 40, loss: 20 },
+    local_2p: { win: 25, draw: 15, loss: 15 },
+  };
+  const deltaGold =
+    goldBase[params.rankedMode][params.outcome] + params.capturesByHuman * 3;
+  const deltaGems =
+    !isLocal2P && params.outcome === 'win'
+      ? params.rankedMode === 'ai_hard'
+        ? 3
+        : 1
+      : 0;
+
+  // Atualizar Arena Atual e Promoção
+  const newArenaByTrophies = getHighestUnlockedArena(nextTrophies);
+  let nextHighestArenaId = prev.highestArenaId;
+  let promotedToArena: ArenaDef | null = null;
+  let nextSelectedArena = prev.selectedArena;
+
+  const nextChests = prev.chests.map((c) => ({ ...c }));
+  let addedChests = 0;
+
+  if (newArenaByTrophies.number > prev.highestArenaId) {
+    promotedToArena = newArenaByTrophies;
+    nextHighestArenaId = newArenaByTrophies.number;
+    nextShield = 2;
+    addedChests += 1;
+    nextSelectedArena = newArenaByTrophies.id;
+    nextChests.push({
+      id: `promo_arena_${newArenaByTrophies.number}_${Date.now()}`,
+      name: `Baú da Arena ${newArenaByTrophies.number}`,
+      rarity: newArenaByTrophies.number >= 4 ? 'lendario' : 'prata',
+      goldMin: 120 + newArenaByTrophies.number * 35,
+      goldMax: 160 + newArenaByTrophies.number * 45,
+      gemsMin: 8 + newArenaByTrophies.number * 2,
+      gemsMax: 12 + newArenaByTrophies.number * 3,
+      unlocked: true,
+      opened: false,
+    });
+  }
+
+  // Baú de 3 vitórias no Cofre
+  let nextVictoryProgress = prev.victoryChestProgress + (params.outcome === 'win' ? 1 : 0);
   if (nextVictoryProgress >= 3) {
     nextVictoryProgress = 0;
     const royal = nextChests.find((c) => c.id === 'royal_chest');
     if (royal) {
+      if (!royal.unlocked || royal.opened) addedChests += 1;
       royal.unlocked = true;
       royal.opened = false;
     }
   }
 
-  const prevHighest = getHighestUnlockedArena(prev.trophies);
-  const newHighest = getHighestUnlockedArena(nextTrophies);
-  const unlockedArena = newHighest.id !== prevHighest.id ? newHighest : null;
+  const nextBestStreak = Math.max(prev.stats.bestStreak, nextWinStreak);
+  const nextPendingChests = prev.pendingChests + addedChests;
 
   const next: PlayerProgression = {
     ...prev,
     trophies: nextTrophies,
-    bestTrophies: Math.max(prev.bestTrophies, nextTrophies),
+    highestTrophies: Math.max(prev.highestTrophies, nextTrophies),
+    currentArenaId: newArenaByTrophies.number,
+    highestArenaId: nextHighestArenaId,
+    winStreak: nextWinStreak,
+    demotionShieldRemaining: nextShield,
+    pendingChests: nextPendingChests,
+    selectedArena: nextSelectedArena,
     gold: prev.gold + deltaGold,
     gems: prev.gems + deltaGems,
     chests: nextChests,
@@ -414,12 +566,20 @@ export function recordMatchOutcome(
       losses: prev.stats.losses + (params.outcome === 'loss' ? 1 : 0),
       captures: prev.stats.captures + params.capturesByHuman,
       kings: prev.stats.kings + params.kingsByHuman,
-      streak: nextStreak,
       bestStreak: nextBestStreak,
     },
   };
 
-  return { next, deltaTrophies, deltaGold, deltaGems, unlockedArena };
+  return {
+    next,
+    deltaTrophies,
+    deltaGold,
+    deltaGems,
+    streakBonus,
+    shieldUsed,
+    shieldPreventedDemotion,
+    promotedToArena,
+  };
 }
 
 export function openVaultChest(
@@ -440,6 +600,7 @@ export function openVaultChest(
       ...prev,
       gold: prev.gold + gold,
       gems: prev.gems + gems,
+      pendingChests: Math.max(0, prev.pendingChests - 1),
       chests: nextChests,
     },
     gold,
@@ -454,11 +615,17 @@ export function claimJourneyReward(
   const node = JOURNEY_NODES.find((n) => n.id === nodeId);
   if (!node) return null;
   if (prev.trophies < node.trophies) return null;
-  if (prev.claimedJourneyIds.includes(nodeId)) return null;
+  if (
+    prev.claimedJourneyIds.includes(nodeId) ||
+    prev.claimedJourneyMilestones.includes(node.trophies)
+  ) {
+    return null;
+  }
 
   const next: PlayerProgression = {
     ...prev,
     claimedJourneyIds: [...prev.claimedJourneyIds, nodeId],
+    claimedJourneyMilestones: [...prev.claimedJourneyMilestones, node.trophies],
     unlockedTitles: [...prev.unlockedTitles],
   };
 
