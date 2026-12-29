@@ -9,10 +9,8 @@ import {
   Palette,
   RotateCcw,
   Settings,
-  Shield,
   Swords,
   Undo2,
-  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -38,7 +36,12 @@ import {
 } from '../lib/engine.ts';
 import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
-import { BlackCrestEmblem, WhiteShieldEmblem } from './ArenaPieces.tsx';
+import {
+  BlackCrestEmblem,
+  PlayerShieldAvatarIcon,
+  VikingAvatarIcon,
+  WhiteShieldEmblem,
+} from './ArenaPieces.tsx';
 
 type ThemeId = 'arena' | 'navy' | 'wood';
 type GameMode = 'ai' | 'pvp';
@@ -519,52 +522,15 @@ export default function DamasGame() {
   const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
   const bottomColor: PlayerColor = isFlipped ? BLACK : WHITE;
 
-  const renderHudRow = (color: PlayerColor, isTop: boolean) => {
-    const isTurn = !gameState.winner && gameState.turn === color;
-    const piecesLeft = color === WHITE ? counts.w : counts.b;
-    const captured = color === WHITE ? 12 - counts.b : 12 - counts.w;
-    const isYou = isTop ? false : true;
-    const subStatus = gameState.winner
-      ? 'Encerrado'
-      : isTurn
-      ? settings.mode === 'ai' && color !== settings.humanColor
-        ? 'Pensando...'
-        : 'Sua Vez'
-      : 'Aguardando';
+  const topPieces = topColor === WHITE ? counts.w : counts.b;
+  const topCaptured = topColor === WHITE ? 12 - counts.b : 12 - counts.w;
+  const topTurn = !gameState.winner && gameState.turn === topColor;
 
-    return (
-      <section className="hud-row">
-        <div
-          className={`hud-plaque ${isYou ? 'player' : 'opponent'} ${
-            isTurn ? 'active-turn' : ''
-          }`}
-        >
-          <div className={`hud-avatar ${color === WHITE ? 'you' : 'opp'}`}>
-            {color === WHITE ? <Shield size={15} fill="currentColor" /> : <User size={15} />}
-          </div>
-          <div className="hud-meta">
-            <span className="hud-name">
-              <span>{labelFor(color)}</span>
-              {isTurn && <span className="gem-dot" />}
-            </span>
-            <span className="hud-sub">
-              {color === WHITE ? 'Brancas' : 'Pretas'} • {subStatus}
-            </span>
-          </div>
-        </div>
+  const bottomPieces = bottomColor === WHITE ? counts.w : counts.b;
+  const bottomCaptured = bottomColor === WHITE ? 12 - counts.b : 12 - counts.w;
+  const bottomTurn = !gameState.winner && gameState.turn === bottomColor;
 
-        <div className="hud-plaque wood-count">
-          <div className="count-text">
-            <Swords size={15} color="#fde047" />
-            <span>{piecesLeft} Peças</span>
-            <span className="cap-plus">+{captured}</span>
-          </div>
-        </div>
-      </section>
-    );
-  };
-
-  let ribbonClass = 'turn-ribbon';
+  let statusFrameClass = 'vs-status-frame';
   let ribbonText = 'SUA VEZ — Escolha uma Peça!';
   if (gameState.winner) {
     ribbonText =
@@ -572,15 +538,16 @@ export default function DamasGame() {
         ? 'EMPATE — Batalha Encerrada!'
         : `${labelFor(gameState.winner)} VENCEU A ARENA!`;
   } else if (aiBusy) {
-    ribbonClass += ' thinking';
+    statusFrameClass += ' thinking';
     ribbonText = 'IA CALCULANDO JOGADA...';
   } else if (hintMove) {
+    statusFrameClass += ' thinking';
     ribbonText = `DICA REAL: ${formatMoveNotation(hintMove)}`;
   } else if (stepIndex > 0) {
-    ribbonClass += ' alert';
+    statusFrameClass += ' alert';
     ribbonText = 'CONTINUE A CAPTURA OBRIGATÓRIA!';
   } else if (mustCapture) {
-    ribbonClass += ' alert';
+    statusFrameClass += ' alert';
     ribbonText =
       gameState.variant === VARIANT_BRAZILIAN && maxCaptureCount > 1
         ? `CAPTURA OBRIGATÓRIA! MAIORIA: ${maxCaptureCount} PEÇAS`
@@ -625,7 +592,7 @@ export default function DamasGame() {
               <Crown size={20} strokeWidth={2.5} fill="#fde047" />
             </div>
             <div className="brand-text">
-              <span className="brand-title">DAMAS</span>
+              <span className="brand-title">KING CHECKERS</span>
               <span className="brand-subtitle">
                 <span>
                   {gameState.variant === VARIANT_BRAZILIAN
@@ -679,15 +646,51 @@ export default function DamasGame() {
           </div>
         </header>
 
-        {renderHudRow(topColor, true)}
+        {/* Placa Unificada VS + Faixa de Turno Chanfrada */}
+        <section className="vs-hud-wrap" aria-label="Placar da Batalha">
+          <div className="vs-plaque-frame">
+            <div className="vs-plaque">
+              <div className="vs-side left">
+                <div className={`vs-avatar-wrap ${topTurn ? 'active' : ''}`}>
+                  {topColor === BLACK ? <VikingAvatarIcon /> : <PlayerShieldAvatarIcon />}
+                  <span className={`vs-status-dot ${topTurn ? 'turn' : ''}`} />
+                </div>
+                <div className="vs-meta">
+                  <span className="vs-name">{labelFor(topColor)}</span>
+                  <span className="vs-pieces">
+                    {topPieces} Peças
+                    {topCaptured > 0 && <span className="cap-plus"> +{topCaptured}</span>}
+                  </span>
+                </div>
+              </div>
 
-        <div className="turn-ribbon-wrap">
-          <div className={ribbonClass} role="status" aria-live="polite">
-            <Swords size={13} color="#fde047" />
-            <span>{ribbonText}</span>
-            <Swords size={13} color="#fde047" />
+              <div className="vs-center" aria-hidden="true">
+                <span className="vs-letters">VS</span>
+                <Swords size={18} color="#fde047" strokeWidth={2.4} />
+              </div>
+
+              <div className="vs-side right">
+                <div className="vs-meta">
+                  <span className="vs-name">{labelFor(bottomColor)}</span>
+                  <span className="vs-pieces">
+                    {bottomPieces} Peças{' '}
+                    <span className="cap-plus">+{bottomCaptured}</span>
+                  </span>
+                </div>
+                <div className={`vs-avatar-wrap ${bottomTurn ? 'active' : ''}`}>
+                  {bottomColor === WHITE ? <PlayerShieldAvatarIcon /> : <VikingAvatarIcon />}
+                  <span className={`vs-status-dot ${bottomTurn ? 'turn' : ''}`} />
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div className={statusFrameClass} role="status" aria-live="polite">
+            <div className="vs-status-pill">
+              <span>{ribbonText}</span>
+            </div>
+          </div>
+        </section>
 
         {/* Mesa da Arena Real com 4 Bordas de Pedra & Ouro e Profundidade 3D */}
         <section className="board-stage" aria-label="Tabuleiro da Arena Real">
@@ -840,8 +843,6 @@ export default function DamasGame() {
             </div>
           </div>
         </section>
-
-        {renderHudRow(bottomColor, false)}
 
         <nav className="action-bar" aria-label="Ações da Arena">
           <button type="button" className="clash-btn blue" onClick={() => startNewGame()}>

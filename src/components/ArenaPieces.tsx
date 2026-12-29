@@ -108,3 +108,73 @@ export function BlackCrestEmblem({ isKing }: { isKing: boolean }) {
     </svg>
   );
 }
+
+export function VikingAvatarIcon() {
+  return (
+    <svg viewBox="0 0 40 40" className="vs-avatar-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="vikBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1e3a8a" />
+          <stop offset="100%" stopColor="#0f172a" />
+        </linearGradient>
+        <linearGradient id="vikHelm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#cbd5e1" />
+          <stop offset="100%" stopColor="#475569" />
+        </linearGradient>
+      </defs>
+      <circle cx="20" cy="20" r="19" fill="url(#vikBg)" />
+      {/* Chifres */}
+      <path
+        d="M9 17C5.5 13 5.5 8.5 8.5 6.5c0 3.5 2 5.8 4.5 7M31 17c3.5-4 3.5-8.5.5-10.5 0 3.5-2 5.8-4.5 7"
+        fill="#f1f5f9"
+        stroke="#334155"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      {/* Rosto & Barba */}
+      <circle cx="20" cy="22" r="8.5" fill="#f5c69c" />
+      <path
+        d="M11.5 22c0 6.5 3.8 11.5 8.5 11.5s8.5-5 8.5-11.5c-2.5 1.5-5 2-8.5 2s-6-.5-8.5-2z"
+        fill="#c26a2b"
+      />
+      {/* Bigode */}
+      <path d="M14.5 23.5c2-1.5 4.2-1.2 5.5 0 1.3-1.2 3.5-1.5 5.5 0-1.5 1.8-3.8 2-5.5 1-1.7 1-4 .8-5.5-1z" fill="#9a4b16" />
+      {/* Olhos */}
+      <circle cx="17" cy="20" r="1.1" fill="#1e293b" />
+      <circle cx="23" cy="20" r="1.1" fill="#1e293b" />
+      {/* Capacete */}
+      <path
+        d="M11.5 18.5c0-5 3.8-8.5 8.5-8.5s8.5 3.5 8.5 8.5H11.5z"
+        fill="url(#vikHelm)"
+        stroke="#1e293b"
+        strokeWidth="1.2"
+      />
+      <rect x="18.6" y="10" width="2.8" height="9" rx="1" fill="#94a3b8" />
+    </svg>
+  );
+}
+
+export function PlayerShieldAvatarIcon() {
+  return (
+    <svg viewBox="0 0 40 40" className="vs-avatar-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="plBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#64748b" />
+          <stop offset="100%" stopColor="#334155" />
+        </linearGradient>
+        <linearGradient id="plShield" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#cbd5e1" />
+        </linearGradient>
+      </defs>
+      <circle cx="20" cy="20" r="19" fill="url(#plBg)" />
+      <path
+        d="M20 8.5L30 12.5v8.2c0 6.2-4.2 10.6-10 12.8-5.8-2.2-10-6.6-10-12.8v-8.2L20 8.5z"
+        fill="url(#plShield)"
+        stroke="#475569"
+        strokeWidth="1.5"
+      />
+      <path d="M20 10.5v20.8" stroke="#94a3b8" strokeWidth="1.2" opacity="0.6" />
+    </svg>
+  );
+}
