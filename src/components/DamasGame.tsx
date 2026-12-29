@@ -83,6 +83,17 @@ const THEME_META_COLORS: Record<ThemeId, string> = {
   wood: '#120d09',
 };
 
+const AI_DELAY_RANGE_MS: Record<Difficulty, { min: number; jitter: number }> = {
+  easy: { min: 620, jitter: 260 },
+  medium: { min: 740, jitter: 320 },
+  hard: { min: 850, jitter: 350 },
+};
+
+function getAiResponseDelayMs(difficulty: Difficulty): number {
+  const range = AI_DELAY_RANGE_MS[difficulty] || AI_DELAY_RANGE_MS.medium;
+  return range.min + Math.floor(Math.random() * range.jitter);
+}
+
 const DEFAULT_SETTINGS: GameSettings = {
   mode: 'ai',
   difficulty: 'medium',
@@ -138,6 +149,8 @@ export default function DamasGame() {
   const workerRef = useRef<Worker | null>(null);
   const aiRequestIdRef = useRef(0);
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aiTurnStartedAtRef = useRef(0);
+  const aiMinDelayRef = useRef(0);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
@@ -207,13 +220,16 @@ export default function DamasGame() {
             return;
           }
           if (id !== aiRequestIdRef.current) return;
-          setAiBusy(false);
           if (error || !move) {
             const fallback = chooseBestMove(stateRef.current, settingsRef.current.difficulty);
-            if (fallback) commitMoveRef.current(fallback);
+            if (fallback) {
+              deliverAiMoveRef.current(id, fallback);
+            } else {
+              setAiBusy(false);
+            }
             return;
           }
-          commitMoveRef.current(move);
+          deliverAiMoveRef.current(id, move);
         });
         workerRef.current = worker;
       } catch {
@@ -407,17 +423,43 @@ export default function DamasGame() {
   const commitMoveRef = useRef(commitMove);
   commitMoveRef.current = commitMove;
 
+  const deliverAiMove = (reqId: number, move: Move) => {
+    if (reqId !== aiRequestIdRef.current) return;
+    const elapsed = Date.now() - aiTurnStartedAtRef.current;
+    const remaining = Math.max(0, aiMinDelayRef.current - elapsed);
+    const finalize = () => {
+      if (reqId !== aiRequestIdRef.current) return;
+      setAiBusy(false);
+      commitMoveRef.current(move);
+    };
+    if (remaining > 0) {
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      aiTimerRef.current = setTimeout(finalize, remaining);
+    } else {
+      finalize();
+    }
+  };
+
+  const deliverAiMoveRef = useRef(deliverAiMove);
+  deliverAiMoveRef.current = deliverAiMove;
+
   useEffect(() => {
-    if (!hydrated) return;
-    if (screen !== 'game') return;
-    if (gameState.winner) return;
-    if (settings.mode !== 'ai') return;
-    if (gameState.turn === settings.humanColor) return;
+    if (
+      !hydrated ||
+      screen !== 'game' ||
+      gameState.winner ||
+      settings.mode !== 'ai' ||
+      gameState.turn === settings.humanColor
+    ) {
+      cancelPendingAI();
+      return;
+    }
 
     cancelPendingAI();
     setAiBusy(true);
     const reqId = ++aiRequestIdRef.current;
-    const delay = settings.difficulty === 'easy' ? 130 : 100;
+    aiTurnStartedAtRef.current = Date.now();
+    aiMinDelayRef.current = getAiResponseDelayMs(settings.difficulty);
 
     aiTimerRef.current = setTimeout(() => {
       if (reqId !== aiRequestIdRef.current) return;
@@ -431,13 +473,20 @@ export default function DamasGame() {
       } else {
         const mv = chooseBestMove(gameState, settings.difficulty);
         if (reqId !== aiRequestIdRef.current) return;
-        setAiBusy(false);
-        if (mv) commitMoveRef.current(mv);
+        if (mv) {
+          deliverAiMoveRef.current(reqId, mv);
+        } else {
+          setAiBusy(false);
+        }
       }
-    }, delay);
+    }, 180);
 
     return () => {
-      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      aiRequestIdRef.current += 1;
+      if (aiTimerRef.current) {
+        clearTimeout(aiTimerRef.current);
+        aiTimerRef.current = null;
+      }
     };
   }, [gameState, screen, settings.mode, settings.humanColor, settings.difficulty, hydrated]);
 
@@ -627,10 +676,10 @@ export default function DamasGame() {
         id: reqId,
         kind: 'hint',
         state: gameState,
-        difficulty: 'medium',
+        difficulty: 'hard',
       });
     } else {
-      const mv = chooseBestMove(gameState, 'medium');
+      const mv = chooseBestMove(gameState, 'hard');
       if (mv) applyHintMove(mv);
     }
   };
