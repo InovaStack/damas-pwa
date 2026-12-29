@@ -1,5 +1,5 @@
 {
-  "name": "Damas Mobile — Brasileiras & Clássicas",
+  "name": "Damas — Arena Real 8×8",
   "short_name": "Damas",
   "description": "Jogo de Damas completo em Next.js otimizado para celulares com mesa 3D, IA inteligente, modo 2 jogadores e funcionamento offline.",
   "id": "./",
@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#040a17",
-  "theme_color": "#040a17",
+  "background_color": "#070e1c",
+  "theme_color": "#070e1c",
   "lang": "pt-BR",
   "categories": ["games", "board"],
   "icons": [

@@ -4,7 +4,7 @@ import './globals.css';
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export const metadata: Metadata = {
-  title: 'Damas Mobile — Brasileiras & Clássicas',
+  title: 'Damas — Arena Real 8×8',
   description:
     'Jogo de Damas completo em Next.js otimizado para celulares com mesa 3D, IA inteligente, modo 2 jogadores e funcionamento 100% offline (PWA).',
   manifest: `${basePath}/manifest.webmanifest`,
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#040a17',
+  themeColor: '#070e1c',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

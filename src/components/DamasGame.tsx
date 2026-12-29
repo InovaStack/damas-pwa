@@ -2,16 +2,17 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Crown,
   Download,
   HelpCircle,
-  Info,
-  Lightbulb,
   Palette,
   RotateCcw,
   Settings,
+  Shield,
+  Swords,
   Undo2,
-  Users,
+  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -37,8 +38,9 @@ import {
 } from '../lib/engine.ts';
 import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
+import { BlackCrestEmblem, WhiteShieldEmblem } from './ArenaPieces.tsx';
 
-type ThemeId = 'navy' | 'wood' | 'emerald';
+type ThemeId = 'arena' | 'navy' | 'wood';
 type GameMode = 'ai' | 'pvp';
 type ModalId = 'settings' | 'rules' | 'gameover' | 'ios' | null;
 
@@ -60,13 +62,13 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const STORAGE_KEY = 'damas_next_state_v1';
-const SETTINGS_KEY = 'damas_next_settings_v1';
-const THEMES: ThemeId[] = ['navy', 'wood', 'emerald'];
+const STORAGE_KEY = 'damas_arena_state_v1';
+const SETTINGS_KEY = 'damas_arena_settings_v1';
+const THEMES: ThemeId[] = ['arena', 'navy', 'wood'];
 const THEME_META_COLORS: Record<ThemeId, string> = {
+  arena: '#070e1c',
   navy: '#040a17',
   wood: '#120d09',
-  emerald: '#07140f',
 };
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -74,7 +76,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   difficulty: 'medium',
   humanColor: WHITE,
   variant: VARIANT_BRAZILIAN,
-  theme: 'navy',
+  theme: 'arena',
   sound: true,
   haptics: true,
   coords: true,
@@ -110,13 +112,13 @@ export default function DamasGame() {
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
 
-  // Refs sempre atualizados para callbacks do Worker
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Hidratação inicial (localStorage + Worker + PWA)
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
   useEffect(() => {
     let loadedSettings = DEFAULT_SETTINGS;
     try {
@@ -144,7 +146,6 @@ export default function DamasGame() {
     }
     setHydrated(true);
 
-    // Iniciar Web Worker da IA
     if (typeof Worker !== 'undefined') {
       try {
         const worker = new Worker(new URL('../workers/ai.worker.ts', import.meta.url));
@@ -165,13 +166,11 @@ export default function DamasGame() {
       }
     }
 
-    // Status online/offline
     const syncOnline = () => setIsOffline(!navigator.onLine);
     syncOnline();
     window.addEventListener('online', syncOnline);
     window.addEventListener('offline', syncOnline);
 
-    // Instalação PWA
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -190,8 +189,6 @@ export default function DamasGame() {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
-    // Service Worker
-    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register(`${basePath}/sw.js`, { scope: `${basePath}/` })
@@ -230,9 +227,8 @@ export default function DamasGame() {
       if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
     };
-  }, []);
+  }, [basePath]);
 
-  // Sincronizar tema, som e persistência
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.setAttribute('data-theme', settings.theme);
@@ -303,7 +299,6 @@ export default function DamasGame() {
   const commitMoveRef = useRef(commitMove);
   commitMoveRef.current = commitMove;
 
-  // Disparar turno da IA automaticamente quando for a vez dela
   useEffect(() => {
     if (!hydrated) return;
     if (gameState.winner) return;
@@ -516,82 +511,93 @@ export default function DamasGame() {
 
   const labelFor = (color: PlayerColor) => {
     if (settings.mode === 'ai') {
-      return color === settings.humanColor ? 'Você' : `IA (${diffLabels[settings.difficulty]})`;
+      return color === settings.humanColor ? 'VOCÊ' : `IA (${diffLabels[settings.difficulty]})`;
     }
-    return color === WHITE ? 'Jogador 1' : 'Jogador 2';
+    return color === WHITE ? 'JOGADOR 1' : 'JOGADOR 2';
   };
 
   const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
   const bottomColor: PlayerColor = isFlipped ? BLACK : WHITE;
 
-  const renderPlayerCard = (color: PlayerColor) => {
+  const renderHudRow = (color: PlayerColor, isTop: boolean) => {
     const isTurn = !gameState.winner && gameState.turn === color;
     const piecesLeft = color === WHITE ? counts.w : counts.b;
     const captured = color === WHITE ? 12 - counts.b : 12 - counts.w;
+    const isYou = isTop ? false : true;
     const subStatus = gameState.winner
-      ? 'Partida encerrada'
+      ? 'Encerrado'
       : isTurn
       ? settings.mode === 'ai' && color !== settings.humanColor
         ? 'Pensando...'
-        : 'Sua vez'
+        : 'Sua Vez'
       : 'Aguardando';
 
     return (
-      <section className={`player-bar ${isTurn ? 'active-turn' : ''}`}>
-        <div className="player-info">
-          <div className={`player-disc ${color === WHITE ? 'white' : 'black'}`} />
-          <div className="player-meta">
-            <span className="player-name">
+      <section className="hud-row">
+        <div
+          className={`hud-plaque ${isYou ? 'player' : 'opponent'} ${
+            isTurn ? 'active-turn' : ''
+          }`}
+        >
+          <div className={`hud-avatar ${color === WHITE ? 'you' : 'opp'}`}>
+            {color === WHITE ? <Shield size={15} fill="currentColor" /> : <User size={15} />}
+          </div>
+          <div className="hud-meta">
+            <span className="hud-name">
               <span>{labelFor(color)}</span>
-              {isTurn && <span className="turn-dot" />}
+              {isTurn && <span className="gem-dot" />}
             </span>
-            <span className="player-sub">
+            <span className="hud-sub">
               {color === WHITE ? 'Brancas' : 'Pretas'} • {subStatus}
             </span>
           </div>
         </div>
-        <div className="count-pill">
-          <span>{piecesLeft} peças</span>
-          <span className="cap">+{captured}</span>
+
+        <div className="hud-plaque wood-count">
+          <div className="count-text">
+            <Swords size={15} color="#fde047" />
+            <span>{piecesLeft} Peças</span>
+            <span className="cap-plus">+{captured}</span>
+          </div>
         </div>
       </section>
     );
   };
 
-  let statusClass = 'status-banner';
-  let statusText = 'Sua vez — escolha uma peça';
+  let ribbonClass = 'turn-ribbon';
+  let ribbonText = 'SUA VEZ — Escolha uma Peça!';
   if (gameState.winner) {
-    statusText =
+    ribbonText =
       gameState.winner === 'draw'
-        ? 'Empate! Partida finalizada.'
-        : `${labelFor(gameState.winner)} (${
-            gameState.winner === WHITE ? 'Brancas' : 'Pretas'
-          }) venceu!`;
+        ? 'EMPATE — Batalha Encerrada!'
+        : `${labelFor(gameState.winner)} VENCEU A ARENA!`;
   } else if (aiBusy) {
-    statusClass += ' thinking';
-    statusText = 'IA analisando melhor jogada...';
+    ribbonClass += ' thinking';
+    ribbonText = 'IA CALCULANDO JOGADA...';
   } else if (hintMove) {
-    statusClass += ' thinking';
-    statusText = `Dica: ${formatMoveNotation(hintMove)}`;
+    ribbonText = `DICA REAL: ${formatMoveNotation(hintMove)}`;
   } else if (stepIndex > 0) {
-    statusClass += ' alert';
-    statusText = 'Continue a captura obrigatória!';
+    ribbonClass += ' alert';
+    ribbonText = 'CONTINUE A CAPTURA OBRIGATÓRIA!';
   } else if (mustCapture) {
-    statusClass += ' alert';
-    statusText =
+    ribbonClass += ' alert';
+    ribbonText =
       gameState.variant === VARIANT_BRAZILIAN && maxCaptureCount > 1
-        ? `Captura obrigatória! Lei da Maioria: ${maxCaptureCount} peças`
-        : 'Captura obrigatória disponível!';
+        ? `CAPTURA OBRIGATÓRIA! MAIORIA: ${maxCaptureCount} PEÇAS`
+        : 'CAPTURA OBRIGATÓRIA DISPONÍVEL!';
   } else if (settings.mode === 'pvp') {
-    statusText = `Vez das ${gameState.turn === WHITE ? 'Brancas' : 'Pretas'}`;
-  } else if (gameState.noProgressPlies >= 24) {
-    statusText = `Sua vez (empate em ${Math.ceil((40 - gameState.noProgressPlies) / 2)} lances)`;
+    ribbonText = `VEZ DAS ${gameState.turn === WHITE ? 'BRANCAS' : 'PRETAS'} — Escolha uma Peça!`;
   }
 
   return (
     <>
-      <div className="scene-bg" aria-hidden="true">
-        <div className="scene-wave" />
+      <div className="arena-backdrop" aria-hidden="true">
+        <img
+          src={`${basePath}/images/arena-bg.jpg`}
+          alt=""
+          className="arena-bg-image"
+        />
+        <div className="arena-vignette" />
       </div>
 
       {updateReady && (
@@ -615,18 +621,18 @@ export default function DamasGame() {
       <main className="app-shell">
         <header className="topbar">
           <div className="brand">
-            <div className="brand-logo" aria-hidden="true">
-              <Crown size={20} strokeWidth={2.4} />
+            <div className="clash-shield-logo" aria-hidden="true">
+              <Crown size={20} strokeWidth={2.5} fill="#fde047" />
             </div>
             <div className="brand-text">
-              <span className="brand-title">Damas</span>
+              <span className="brand-title">DAMAS</span>
               <span className="brand-subtitle">
                 <span>
                   {gameState.variant === VARIANT_BRAZILIAN
-                    ? 'Brasileiras 8×8'
-                    : 'Clássicas 8×8'}
+                    ? 'Arena Real • 8×8'
+                    : 'Arena Clássica • 8×8'}
                 </span>
-                {isOffline && <span className="offline-badge">Offline</span>}
+                {isOffline && <span className="offline-badge">OFFLINE</span>}
               </span>
             </div>
           </div>
@@ -635,17 +641,17 @@ export default function DamasGame() {
             {showInstallBtn && (
               <button
                 type="button"
-                className="icon-btn install-btn"
+                className="wood-icon-btn install-pill"
                 onClick={handleInstall}
                 title="Instalar app"
               >
-                <Download size={15} />
-                <span>Instalar</span>
+                <Download size={14} />
+                <span>App</span>
               </button>
             )}
             <button
               type="button"
-              className="icon-btn"
+              className="wood-icon-btn"
               aria-label="Alternar som"
               onClick={() => setSettings((p) => ({ ...p, sound: !p.sound }))}
             >
@@ -653,7 +659,7 @@ export default function DamasGame() {
             </button>
             <button
               type="button"
-              className="icon-btn"
+              className="wood-icon-btn"
               aria-label="Regras"
               onClick={() => setActiveModal('rules')}
             >
@@ -661,7 +667,7 @@ export default function DamasGame() {
             </button>
             <button
               type="button"
-              className="icon-btn"
+              className="wood-icon-btn"
               aria-label="Configurações"
               onClick={() => {
                 setDraftSettings(settings);
@@ -673,34 +679,68 @@ export default function DamasGame() {
           </div>
         </header>
 
-        {renderPlayerCard(topColor)}
+        {renderHudRow(topColor, true)}
 
-        <div className={statusClass} role="status" aria-live="polite">
-          <Info size={14} />
-          <span>{statusText}</span>
+        <div className="turn-ribbon-wrap">
+          <div className={ribbonClass} role="status" aria-live="polite">
+            <Swords size={13} color="#fde047" />
+            <span>{ribbonText}</span>
+            <Swords size={13} color="#fde047" />
+          </div>
         </div>
 
-        {/* Mesa de Jogo 3D com Profundidade */}
-        <section className="board-stage" aria-label="Mesa de Damas 3D">
+        {/* Mesa da Arena Real com 4 Bordas de Pedra & Ouro e Profundidade 3D */}
+        <section className="board-stage" aria-label="Tabuleiro da Arena Real">
           <div
             className={`board-table-3d ${settings.depth3d ? '' : 'flat-mode'} ${
               isFlipped ? 'flipped' : ''
             }`}
           >
-            <div className="board-frame">
+            <div className="arena-board-frame">
+              <span className="corner-cap tl" aria-hidden="true">×</span>
+              <span className="corner-cap tr" aria-hidden="true">×</span>
+              <span className="corner-cap bl" aria-hidden="true">×</span>
+              <span className="corner-cap br" aria-hidden="true">×</span>
+
               {settings.coords && (
                 <>
-                  <div className="coords-ranks" aria-hidden="true">
+                  <div className="coords-strip-h top" aria-hidden="true">
+                    {FILES.map((fl) => (
+                      <span
+                        key={`t-${fl}`}
+                        className={`coord-tile ${fl === 'D' || fl === 'E' ? 'gold-accent' : ''}`}
+                      >
+                        {fl}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="coords-strip-h bottom" aria-hidden="true">
+                    {FILES.map((fl) => (
+                      <span
+                        key={`b-${fl}`}
+                        className={`coord-tile ${fl === 'D' || fl === 'E' ? 'gold-accent' : ''}`}
+                      >
+                        {fl}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="coords-strip-v left" aria-hidden="true">
                     {RANKS.map((rk) => (
-                      <span key={rk} className="coord-text">
+                      <span
+                        key={`l-${rk}`}
+                        className={`coord-tile ${rk === '4' || rk === '5' ? 'gold-accent' : ''}`}
+                      >
                         {rk}
                       </span>
                     ))}
                   </div>
-                  <div className="coords-files" aria-hidden="true">
-                    {FILES.map((fl) => (
-                      <span key={fl} className="coord-text">
-                        {fl}
+                  <div className="coords-strip-v right" aria-hidden="true">
+                    {RANKS.map((rk) => (
+                      <span
+                        key={`r-${rk}`}
+                        className={`coord-tile ${rk === '4' || rk === '5' ? 'gold-accent' : ''}`}
+                      >
+                        {rk}
                       </span>
                     ))}
                   </div>
@@ -765,6 +805,7 @@ export default function DamasGame() {
                           .filter(Boolean)
                           .join(' ')}
                       >
+                        {isSelected && <div className="select-aura" />}
                         {pieceHere && (
                           <div
                             className={[
@@ -783,7 +824,11 @@ export default function DamasGame() {
                               .filter(Boolean)
                               .join(' ')}
                           >
-                            {isKing(pieceHere) && <Crown className="crown-icon" strokeWidth={2.4} />}
+                            {isWhite(pieceHere) ? (
+                              <WhiteShieldEmblem isKing={isKing(pieceHere)} />
+                            ) : (
+                              <BlackCrestEmblem isKing={isKing(pieceHere)} />
+                            )}
                           </div>
                         )}
                         {hasTarget && <div className="move-dot" />}
@@ -796,44 +841,44 @@ export default function DamasGame() {
           </div>
         </section>
 
-        {renderPlayerCard(bottomColor)}
+        {renderHudRow(bottomColor, false)}
 
-        <nav className="action-bar" aria-label="Ações da partida">
-          <button type="button" className="action-btn primary" onClick={() => startNewGame()}>
-            <RotateCcw size={18} />
+        <nav className="action-bar" aria-label="Ações da Arena">
+          <button type="button" className="clash-btn blue" onClick={() => startNewGame()}>
+            <RotateCcw size={18} strokeWidth={2.4} />
             <span>Novo</span>
           </button>
           <button
             type="button"
-            className="action-btn"
+            className="clash-btn bronze"
             disabled={history.length === 0 || aiBusy}
             onClick={handleUndo}
           >
-            <Undo2 size={18} />
+            <Undo2 size={18} strokeWidth={2.4} />
             <span>Desfazer</span>
           </button>
           <button
             type="button"
-            className="action-btn"
+            className="clash-btn gold"
             disabled={Boolean(gameState.winner) || !isHumanTurn || aiBusy}
             onClick={handleHint}
           >
-            <Lightbulb size={18} />
+            <BookOpen size={18} strokeWidth={2.4} />
             <span>Dica</span>
           </button>
-          <button type="button" className="action-btn" onClick={cycleTheme}>
-            <Palette size={18} />
-            <span>Tema</span>
+          <button type="button" className="clash-btn slate" onClick={cycleTheme}>
+            <Palette size={18} strokeWidth={2.3} />
+            <span>Temas</span>
           </button>
           <button
             type="button"
-            className="action-btn"
+            className="clash-btn steel"
             onClick={() => {
               setDraftSettings(settings);
               setActiveModal('settings');
             }}
           >
-            <Users size={18} />
+            <Swords size={18} strokeWidth={2.3} />
             <span>{settings.mode === 'ai' ? 'vs IA' : '2 Jog.'}</span>
           </button>
         </nav>
@@ -849,7 +894,7 @@ export default function DamasGame() {
         >
           <div className="modal-sheet">
             <div className="sheet-header">
-              <h2 className="sheet-title">Configurar Partida</h2>
+              <h2 className="sheet-title">Configurar Arena</h2>
               <button
                 type="button"
                 className="close-btn"
@@ -861,7 +906,7 @@ export default function DamasGame() {
             </div>
 
             <div className="setting-group">
-              <span className="setting-label">Modo de Jogo</span>
+              <span className="setting-label">Modo de Batalha</span>
               <div className="segmented">
                 <button
                   type="button"
@@ -899,7 +944,7 @@ export default function DamasGame() {
                 </div>
 
                 <div className="setting-group">
-                  <span className="setting-label">Sua Cor</span>
+                  <span className="setting-label">Seu Exército</span>
                   <div className="segmented">
                     <button
                       type="button"
@@ -921,7 +966,7 @@ export default function DamasGame() {
             )}
 
             <div className="setting-group">
-              <span className="setting-label">Variante de Regras</span>
+              <span className="setting-label">Regras da Arena</span>
               <div className="segmented">
                 <button
                   type="button"
@@ -945,8 +990,18 @@ export default function DamasGame() {
             </div>
 
             <div className="setting-group">
-              <span className="setting-label">Tema do Cenário</span>
+              <span className="setting-label">Cenário &amp; Tema</span>
               <div className="segmented">
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.theme === 'arena' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDraftSettings((p) => ({ ...p, theme: 'arena' }));
+                    setSettings((p) => ({ ...p, theme: 'arena' }));
+                  }}
+                >
+                  Arena Real
+                </button>
                 <button
                   type="button"
                   className={`seg-btn ${draftSettings.theme === 'navy' ? 'active' : ''}`}
@@ -966,16 +1021,6 @@ export default function DamasGame() {
                   }}
                 >
                   Madeira
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${draftSettings.theme === 'emerald' ? 'active' : ''}`}
-                  onClick={() => {
-                    setDraftSettings((p) => ({ ...p, theme: 'emerald' }));
-                    setSettings((p) => ({ ...p, theme: 'emerald' }));
-                  }}
-                >
-                  Esmeralda
                 </button>
               </div>
             </div>
@@ -1062,7 +1107,7 @@ export default function DamasGame() {
             </div>
 
             <button type="button" className="btn-full" onClick={() => startNewGame(draftSettings)}>
-              Iniciar Nova Partida
+              Iniciar Batalha
             </button>
           </div>
         </div>
@@ -1078,7 +1123,7 @@ export default function DamasGame() {
         >
           <div className="modal-sheet">
             <div className="sheet-header">
-              <h2 className="sheet-title">Como Jogar Damas</h2>
+              <h2 className="sheet-title">Regras da Arena Real</h2>
               <button
                 type="button"
                 className="close-btn"
@@ -1090,29 +1135,27 @@ export default function DamasGame() {
             </div>
             <ul className="rules-list">
               <li>
-                <strong>Damas Brasileiras (Padrão):</strong> tabuleiro 8×8 com 12 peças por jogador.
-                Pedras andam 1 casa para frente e <strong>capturam para frente e para trás</strong>.
+                <strong>Damas Brasileiras (Padrão):</strong> tabuleiro 8×8 com 12 peças por exército.
+                Escudos andam 1 casa para frente e <strong>capturam para frente e para trás</strong>.
               </li>
               <li>
                 <strong>Captura Obrigatória &amp; Lei da Maioria:</strong> havendo captura, ela é
-                obrigatória. Havendo mais de um caminho, vence a sequência que{' '}
-                <strong>captura mais peças</strong>.
+                obrigatória. Havendo mais de um caminho, vence o que <strong>captura mais peças</strong>.
               </li>
               <li>
-                <strong>Dama Voadora:</strong> ao parar na última linha, a pedra vira Dama (♛) e
-                passa a andar e capturar a qualquer distância na diagonal.
+                <strong>Rei / Dama Voadora:</strong> ao parar na última linha, a peça ganha coroa/elmo
+                real e move e captura a qualquer distância na diagonal.
               </li>
               <li>
-                <strong>Damas Clássicas (Opcional):</strong> pedras capturam apenas para frente e a
-                Dama move 1 casa por vez.
+                <strong>Damas Clássicas (Opcional):</strong> peças capturam apenas para frente e a Dama
+                anda 1 casa por vez.
               </li>
               <li>
-                <strong>Empate:</strong> 20 lances consecutivos de Damas sem captura/avanço de pedra
-                ou repetição 3× da mesma posição.
+                <strong>Empate:</strong> 20 lances de Damas sem captura nem avanço, ou repetição 3×.
               </li>
             </ul>
             <button type="button" className="btn-full" onClick={() => setActiveModal(null)}>
-              Entendi
+              Voltar à Arena
             </button>
           </div>
         </div>
@@ -1133,16 +1176,16 @@ export default function DamasGame() {
                   ? '🤝'
                   : settings.mode === 'ai'
                   ? gameState.winner === settings.humanColor
-                    ? '🏆'
-                    : '🤖'
-                  : '🏆'}
+                    ? '👑'
+                    : '⚔️'
+                  : '👑'}
               </div>
               <h2 className="result-title">
                 {gameState.winner === 'draw'
                   ? 'Empate!'
                   : settings.mode === 'ai'
                   ? gameState.winner === settings.humanColor
-                    ? 'Você Venceu!'
+                    ? 'Vitória na Arena!'
                     : 'A IA Venceu!'
                   : gameState.winner === WHITE
                   ? 'Brancas Venceram!'
@@ -1150,12 +1193,12 @@ export default function DamasGame() {
               </h2>
               <p className="result-reason">
                 {gameState.endReason === 'twenty_moves'
-                  ? '20 lances consecutivos sem captura ou avanço de pedra.'
+                  ? '20 lances consecutivos sem captura ou avanço.'
                   : gameState.endReason === 'repetition'
                   ? 'Mesma posição repetida 3 vezes.'
                   : gameState.endReason === 'no_pieces'
-                  ? 'Todas as peças adversárias foram capturadas.'
-                  : 'O adversário ficou sem movimentos válidos.'}
+                  ? 'Todas as peças inimigas foram derrotadas.'
+                  : 'O oponente ficou sem movimentos válidos.'}
               </p>
             </div>
             <div className="stats-grid">
@@ -1180,13 +1223,13 @@ export default function DamasGame() {
               className="btn-full secondary"
               onClick={() => setActiveModal(null)}
             >
-              Ver Tabuleiro
+              Ver Arena
             </button>
           </div>
         </div>
       )}
 
-      {/* Modal: Instalar no Celular */}
+      {/* Modal: Instalar */}
       {activeModal === 'ios' && (
         <div
           className="modal-backdrop"
