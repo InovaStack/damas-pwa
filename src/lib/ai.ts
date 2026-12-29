@@ -16,9 +16,9 @@ const DIFFICULTY_CONFIG: Record<
   Difficulty,
   { maxDepth: number; timeMs: number; randomness: number }
 > = {
-  easy: { maxDepth: 2, timeMs: 120, randomness: 45 },
-  medium: { maxDepth: 4, timeMs: 320, randomness: 10 },
-  hard: { maxDepth: 7, timeMs: 700, randomness: 0 },
+  easy: { maxDepth: 2, timeMs: 70, randomness: 45 },
+  medium: { maxDepth: 4, timeMs: 180, randomness: 10 },
+  hard: { maxDepth: 7, timeMs: 420, randomness: 0 },
 };
 
 const PAWN_ADVANCE_BONUS = [0, 26, 20, 14, 10, 6, 3, 0];
@@ -113,6 +113,7 @@ export function chooseBestMove(
   const aiPlayer = state.turn;
   const startTime = Date.now();
   let timeExpired = false;
+  let nodes = 0;
 
   const orderedRoot = orderMoves(legal);
   let bestMove = orderedRoot[0];
@@ -126,7 +127,7 @@ export function chooseBestMove(
     maximizing: boolean
   ): number {
     if (timeExpired) return 0;
-    if (Date.now() - startTime >= cfg.timeMs) {
+    if ((nodes++ & 127) === 0 && Date.now() - startTime >= cfg.timeMs) {
       timeExpired = true;
       return 0;
     }

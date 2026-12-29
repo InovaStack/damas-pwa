@@ -118,6 +118,7 @@ body {
   pointer-events: none;
   background-color: var(--bg);
   overflow: hidden;
+  contain: layout style paint;
 }
 
 .arena-bg-image {
@@ -503,7 +504,8 @@ body {
   aspect-ratio: 1 / 1;
   transform-style: preserve-3d;
   transform: rotateX(6deg);
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .board-table-3d.flat-mode {
@@ -617,6 +619,7 @@ body {
   background: var(--board-well);
   border: 1.5px solid #9a6d28;
   box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85);
+  contain: layout style paint;
 }
 
 .board-grid {
@@ -818,6 +821,11 @@ body {
   gap: 6px;
 }
 
+.action-bar.three-cols {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
 .clash-btn {
   position: relative;
   appearance: none;
@@ -892,14 +900,34 @@ body {
   box-shadow: inset 0 2px 2px rgba(255, 235, 200, 0.24), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
 }
 
+.clash-btn.crimson .clash-btn-inner {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 55%, #691010 100%);
+  box-shadow: inset 0 2px 2px rgba(255, 220, 220, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.hint-count-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1.5px solid #fde047;
+  color: #fde047;
+  font-size: 10px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
 /* Modais Bottom Sheet */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(3, 7, 18, 0.78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(3, 7, 18, 0.84);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1065,6 +1093,12 @@ body {
   color: var(--text);
   border-color: rgba(147, 197, 253, 0.3);
   box-shadow: none;
+}
+
+.btn-full.danger {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: #fca5a5;
+  box-shadow: 0 4px 0 #5f0e0e, 0 8px 18px rgba(0, 0, 0, 0.55);
 }
 
 .rules-list {
@@ -2349,8 +2383,7 @@ body {
   padding: 6px 4px;
   border-radius: 10px;
   border: 1.5px solid rgba(147, 197, 253, 0.3);
-  background: rgba(10, 19, 34, 0.84);
-  backdrop-filter: blur(6px);
+  background: rgba(10, 19, 34, 0.92);
   color: #dbeafe;
   font-size: 11.5px;
   font-weight: 800;
@@ -2527,8 +2560,7 @@ body {
   padding: 9px 12px;
   border-radius: 14px;
   border: 2px solid rgba(147, 197, 253, 0.3);
-  background: linear-gradient(180deg, rgba(20, 39, 73, 0.92), rgba(11, 22, 46, 0.95));
-  backdrop-filter: blur(5px);
+  background: linear-gradient(180deg, rgba(20, 39, 73, 0.96), rgba(11, 22, 46, 0.98));
   color: #ffffff;
   text-align: left;
   cursor: pointer;

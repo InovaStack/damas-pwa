@@ -43,11 +43,9 @@ import {
 } from '../lib/progression.ts';
 import {
   BlackCrestEmblem,
-  DockDesfazerIcon,
   DockDicaIcon,
+  DockEncerrarIcon,
   DockNovoIcon,
-  DockTemasIcon,
-  DockVsIaIcon,
   PlayerShieldAvatarIcon,
   VikingAvatarIcon,
   WhiteShieldEmblem,
@@ -55,7 +53,7 @@ import {
 
 type ThemeId = 'arena' | 'navy' | 'wood';
 type GameMode = 'ai' | 'pvp';
-type ModalId = 'settings' | 'rules' | 'gameover' | 'ios' | null;
+type ModalId = 'settings' | 'rules' | 'gameover' | 'ios' | 'confirm_exit' | null;
 
 interface GameSettings {
   mode: GameMode;
@@ -68,6 +66,7 @@ interface GameSettings {
   coords: boolean;
   autoFlip: boolean;
   depth3d: boolean;
+  limitHints: boolean;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -77,7 +76,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const STORAGE_KEY = 'damas_arena_state_v1';
 const SETTINGS_KEY = 'damas_arena_settings_v1';
-const THEMES: ThemeId[] = ['arena', 'navy', 'wood'];
+const MAX_HINTS_PER_MATCH = 3;
 const THEME_META_COLORS: Record<ThemeId, string> = {
   arena: '#070e1c',
   navy: '#040a17',
@@ -95,6 +94,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   coords: true,
   autoFlip: false,
   depth3d: true,
+  limitHints: true,
 };
 
 const FILES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -116,7 +116,8 @@ export default function DamasGame() {
   const [gameState, setGameState] = useState<GameState>(() =>
     createInitialState({ variant: VARIANT_BRAZILIAN })
   );
-  const [history, setHistory] = useState<GameState[]>([]);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [hintBusy, setHintBusy] = useState(false);
   const [selectedOrigin, setSelectedOrigin] = useState<Coord | null>(null);
   const [activeSequences, setActiveSequences] = useState<Move[]>([]);
   const [stepIndex, setStepIndex] = useState(0);
@@ -141,6 +142,7 @@ export default function DamasGame() {
   settingsRef.current = settings;
   const progressionRef = useRef(progression);
   progressionRef.current = progression;
+  const hintRequestIdRef = useRef(0);
   const matchCapturesRef = useRef(0);
   const matchKingsRef = useRef(0);
 
@@ -177,7 +179,7 @@ export default function DamasGame() {
         const parsed = JSON.parse(rawGame);
         if (parsed?.gameState?.board) {
           setGameState(parsed.gameState);
-          setHistory(Array.isArray(parsed.history) ? parsed.history : []);
+          setHintsUsed(typeof parsed.hintsUsed === 'number' ? parsed.hintsUsed : 0);
         }
       }
     } catch {
@@ -189,7 +191,15 @@ export default function DamasGame() {
       try {
         const worker = new Worker(new URL('../workers/ai.worker.ts', import.meta.url));
         worker.addEventListener('message', (e) => {
-          const { id, move, error } = e.data;
+          const { id, kind = 'move', move, error } = e.data;
+          if (kind === 'hint') {
+            if (id !== hintRequestIdRef.current) return;
+            setHintBusy(false);
+            if (!error && move) {
+              applyHintMoveRef.current(move);
+            }
+            return;
+          }
           if (id !== aiRequestIdRef.current) return;
           setAiBusy(false);
           if (error || !move) {
@@ -296,12 +306,12 @@ export default function DamasGame() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ gameState, history: history.slice(-40) })
+        JSON.stringify({ gameState, hintsUsed })
       );
     } catch {
       // ignore
     }
-  }, [gameState, history, hydrated]);
+  }, [gameState, hintsUsed, hydrated]);
 
   const clearSelection = () => {
     setSelectedOrigin(null);
@@ -338,7 +348,6 @@ export default function DamasGame() {
     }
 
     const next = applyMove(cur, move);
-    setHistory((prev) => [...prev.slice(-39), cur]);
     setGameState(next);
 
     if (next.winner) sound.playWin();
@@ -380,6 +389,7 @@ export default function DamasGame() {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (screen !== 'game') return;
     if (gameState.winner) return;
     if (settings.mode !== 'ai') return;
     if (gameState.turn === settings.humanColor) return;
@@ -387,13 +397,14 @@ export default function DamasGame() {
     cancelPendingAI();
     setAiBusy(true);
     const reqId = ++aiRequestIdRef.current;
-    const delay = settings.difficulty === 'easy' ? 240 : 190;
+    const delay = settings.difficulty === 'easy' ? 130 : 100;
 
     aiTimerRef.current = setTimeout(() => {
       if (reqId !== aiRequestIdRef.current) return;
       if (workerRef.current) {
         workerRef.current.postMessage({
           id: reqId,
+          kind: 'move',
           state: gameState,
           difficulty: settings.difficulty,
         });
@@ -408,7 +419,7 @@ export default function DamasGame() {
     return () => {
       if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
     };
-  }, [gameState, settings.mode, settings.humanColor, settings.difficulty, hydrated]);
+  }, [gameState, screen, settings.mode, settings.humanColor, settings.difficulty, hydrated]);
 
   const legalMoves = useMemo(() => getLegalMoves(gameState), [gameState]);
   const mustCapture = legalMoves.length > 0 && legalMoves[0].captured.length > 0;
@@ -522,16 +533,33 @@ export default function DamasGame() {
 
   const startNewGame = (override?: GameSettings) => {
     cancelPendingAI();
+    hintRequestIdRef.current += 1;
+    setHintBusy(false);
     clearSelection();
     clearHint();
     matchCapturesRef.current = 0;
     matchKingsRef.current = 0;
+    setHintsUsed(0);
     setMatchRewards(null);
     const nextCfg = override || settings;
     if (override) setSettings(override);
     setGameState(createInitialState({ variant: nextCfg.variant }));
-    setHistory([]);
     setActiveModal(null);
+  };
+
+  const handleEndMatchToMenu = () => {
+    cancelPendingAI();
+    hintRequestIdRef.current += 1;
+    setHintBusy(false);
+    clearSelection();
+    clearHint();
+    matchCapturesRef.current = 0;
+    matchKingsRef.current = 0;
+    setHintsUsed(0);
+    setMatchRewards(null);
+    setGameState(createInitialState({ variant: settings.variant }));
+    setActiveModal(null);
+    setScreen('hub');
   };
 
   const handleStartFromHub = (resumeSaved: boolean) => {
@@ -546,42 +574,45 @@ export default function DamasGame() {
     setScreen('game');
   };
 
-  const handleUndo = () => {
-    if (history.length === 0 || aiBusy) return;
-    clearSelection();
-    clearHint();
-    const copy = [...history];
-    let targetState = copy.pop() as GameState;
-
-    if (settings.mode === 'ai') {
-      while (copy.length > 0 && targetState.turn !== settings.humanColor) {
-        targetState = copy.pop() as GameState;
-      }
-    }
-    setHistory(copy);
-    setGameState(targetState);
-  };
-
-  const handleHint = () => {
-    if (gameState.winner || aiBusy || !isHumanTurn) return;
-    const mv = chooseBestMove(gameState, 'medium');
-    if (!mv) return;
+  const applyHintMove = (mv: Move) => {
     clearHint();
     setHintMove(mv);
     setSelectedOrigin([...mv.from]);
     setActiveSequences(
-      legalMoves.filter((m) => m.from[0] === mv.from[0] && m.from[1] === mv.from[1])
+      getLegalMoves(stateRef.current).filter(
+        (m) => m.from[0] === mv.from[0] && m.from[1] === mv.from[1]
+      )
     );
     setStepIndex(0);
+    setHintsUsed((prev) => prev + 1);
     sound.vibrate(10);
-    hintTimerRef.current = setTimeout(() => setHintMove(null), 2600);
+    hintTimerRef.current = setTimeout(() => setHintMove(null), 2400);
   };
 
-  const cycleTheme = () => {
-    const idx = THEMES.indexOf(settings.theme);
-    const next = THEMES[(idx + 1) % THEMES.length];
-    setSettings((prev) => ({ ...prev, theme: next }));
-    setDraftSettings((prev) => ({ ...prev, theme: next }));
+  const applyHintMoveRef = useRef(applyHintMove);
+  applyHintMoveRef.current = applyHintMove;
+
+  const hintsLeft = Math.max(0, MAX_HINTS_PER_MATCH - hintsUsed);
+
+  const handleHint = () => {
+    if (gameState.winner || aiBusy || hintBusy || !isHumanTurn) return;
+    if (settings.limitHints && hintsLeft <= 0) {
+      sound.playInvalid();
+      return;
+    }
+    if (workerRef.current) {
+      setHintBusy(true);
+      const reqId = ++hintRequestIdRef.current;
+      workerRef.current.postMessage({
+        id: reqId,
+        kind: 'hint',
+        state: gameState,
+        difficulty: 'medium',
+      });
+    } else {
+      const mv = chooseBestMove(gameState, 'medium');
+      if (mv) applyHintMove(mv);
+    }
   };
 
   const handleInstall = async () => {
@@ -975,7 +1006,7 @@ export default function DamasGame() {
         </section>
 
         <div className="bottom-dock">
-          <nav className="action-bar" aria-label="Ações da Arena">
+          <nav className="action-bar three-cols" aria-label="Ações da Arena">
             <button type="button" className="clash-btn blue" onClick={() => startNewGame()}>
               <span className="clash-btn-inner">
                 <DockNovoIcon />
@@ -985,42 +1016,31 @@ export default function DamasGame() {
             <button
               type="button"
               className="clash-btn amber"
-              disabled={history.length === 0 || aiBusy}
-              onClick={handleUndo}
-            >
-              <span className="clash-btn-inner">
-                <DockDesfazerIcon />
-                <span>Desfazer</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="clash-btn walnut"
-              disabled={Boolean(gameState.winner) || !isHumanTurn || aiBusy}
+              disabled={
+                Boolean(gameState.winner) ||
+                !isHumanTurn ||
+                aiBusy ||
+                hintBusy ||
+                (settings.limitHints && hintsLeft <= 0)
+              }
               onClick={handleHint}
             >
               <span className="clash-btn-inner">
+                {settings.limitHints && (
+                  <span className="hint-count-badge">{hintsLeft}</span>
+                )}
                 <DockDicaIcon />
-                <span>Dica</span>
-              </span>
-            </button>
-            <button type="button" className="clash-btn walnut" onClick={cycleTheme}>
-              <span className="clash-btn-inner">
-                <DockTemasIcon />
-                <span>Temas</span>
+                <span>{hintBusy ? 'Analisando' : 'Dica'}</span>
               </span>
             </button>
             <button
               type="button"
-              className="clash-btn walnut"
-              onClick={() => {
-                setDraftSettings(settings);
-                setActiveModal('settings');
-              }}
+              className="clash-btn crimson"
+              onClick={() => setActiveModal('confirm_exit')}
             >
               <span className="clash-btn-inner">
-                <DockVsIaIcon />
-                <span>{settings.mode === 'ai' ? 'vs IA' : '2 Jog.'}</span>
+                <DockEncerrarIcon />
+                <span>Encerrar</span>
               </span>
             </button>
           </nav>
@@ -1233,6 +1253,21 @@ export default function DamasGame() {
                   </span>
                 </label>
                 <label className="toggle-row">
+                  <span>Limitar dicas (3 por partida)</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.limitHints}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, limitHints: val }));
+                        setSettings((p) => ({ ...p, limitHints: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+                <label className="toggle-row">
                   <span>Girar mesa no modo 2P</span>
                   <span className="switch">
                     <input
@@ -1266,6 +1301,43 @@ export default function DamasGame() {
                 Voltar ao Menu Principal
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmar Encerrar Partida */}
+      {activeModal === 'confirm_exit' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+        >
+          <div className="modal-sheet">
+            <div className="sheet-header">
+              <h2 className="sheet-title">Encerrar Partida?</h2>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Fechar"
+                onClick={() => setActiveModal(null)}
+              >
+                &times;
+              </button>
+            </div>
+            <p className="result-reason" style={{ marginBottom: 14 }}>
+              A partida atual será finalizada e você voltará ao Menu Principal.
+            </p>
+            <button type="button" className="btn-full danger" onClick={handleEndMatchToMenu}>
+              Encerrar e Voltar ao Menu
+            </button>
+            <button
+              type="button"
+              className="btn-full secondary"
+              onClick={() => setActiveModal(null)}
+            >
+              Continuar Jogando
+            </button>
           </div>
         </div>
       )}

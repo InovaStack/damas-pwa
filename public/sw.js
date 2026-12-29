@@ -1,4 +1,4 @@
-const CACHE_NAME = 'damas-arena-pwa-v6';
+const CACHE_NAME = 'damas-arena-pwa-v7';
 
 const PRECACHE_ASSETS = [
   './',

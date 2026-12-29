@@ -303,6 +303,28 @@ export function DockVsIaIcon() {
   );
 }
 
+export function DockEncerrarIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="dock-svg" aria-hidden="true">
+      <path
+        d="M11 6H7.5A2.5 2.5 0 0 0 5 8.5v11A2.5 2.5 0 0 0 7.5 22H11"
+        fill="none"
+        stroke="#fef2f2"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16 9.5l5.5 4.5-5.5 4.5M21 14H10.5"
+        fill="none"
+        stroke="#fde047"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ArenaEmblemIcon({ arenaId }: { arenaId: string }) {
   if (arenaId === 'arena2') {
     return (
