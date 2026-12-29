@@ -1,0 +1,17 @@
+{
+  "name": "damas-pwa",
+  "version": "1.0.0",
+  "description": "Jogo de Damas completo otimizado para celulares com PWA offline, IA em 3 níveis e modo 2 jogadores.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/engine.test.js"
+  },
+  "keywords": [
+    "damas",
+    "checkers",
+    "pwa",
+    "mobile",
+    "game"
+  ],
+  "license": "MIT"
+}
