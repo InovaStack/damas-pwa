@@ -5,6 +5,7 @@ import {
   Crown,
   Download,
   HelpCircle,
+  Home,
   Settings,
   Swords,
   Volume2,
@@ -32,6 +33,14 @@ import {
 } from '../lib/engine.ts';
 import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
+import ArenaHub from './ArenaHub.tsx';
+import {
+  ARENAS,
+  PROGRESSION_STORAGE_KEY,
+  createInitialProgression,
+  recordMatchOutcome,
+  type PlayerProgression,
+} from '../lib/progression.ts';
 import {
   BlackCrestEmblem,
   DockDesfazerIcon,
@@ -92,6 +101,16 @@ const FILES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
 export default function DamasGame() {
+  const [screen, setScreen] = useState<'hub' | 'game'>('hub');
+  const [progression, setProgression] = useState<PlayerProgression>(() =>
+    createInitialProgression()
+  );
+  const [matchRewards, setMatchRewards] = useState<{
+    deltaTrophies: number;
+    deltaGold: number;
+    deltaGems: number;
+    unlockedArenaName: string | null;
+  } | null>(null);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [draftSettings, setDraftSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [gameState, setGameState] = useState<GameState>(() =>
@@ -120,6 +139,10 @@ export default function DamasGame() {
   stateRef.current = gameState;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const progressionRef = useRef(progression);
+  progressionRef.current = progression;
+  const matchCapturesRef = useRef(0);
+  const matchKingsRef = useRef(0);
 
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -135,6 +158,18 @@ export default function DamasGame() {
     }
     setSettings(loadedSettings);
     setDraftSettings(loadedSettings);
+
+    try {
+      const rawProg = localStorage.getItem(PROGRESSION_STORAGE_KEY);
+      if (rawProg) {
+        const parsedProg = JSON.parse(rawProg);
+        if (parsedProg && typeof parsedProg.trophies === 'number') {
+          setProgression({ ...createInitialProgression(), ...parsedProg });
+        }
+      }
+    } catch {
+      // ignore
+    }
 
     try {
       const rawGame = localStorage.getItem(STORAGE_KEY);
@@ -250,6 +285,15 @@ export default function DamasGame() {
   useEffect(() => {
     if (!hydrated) return;
     try {
+      localStorage.setItem(PROGRESSION_STORAGE_KEY, JSON.stringify(progression));
+    } catch {
+      // ignore
+    }
+  }, [progression, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({ gameState, history: history.slice(-40) })
@@ -286,6 +330,13 @@ export default function DamasGame() {
     clearSelection();
     clearHint();
     const cur = stateRef.current;
+    const cfg = settingsRef.current;
+    const isHumanActor = cfg.mode === 'pvp' || cur.turn === cfg.humanColor;
+    if (isHumanActor) {
+      matchCapturesRef.current += move.captured.length;
+      if (move.promotes) matchKingsRef.current += 1;
+    }
+
     const next = applyMove(cur, move);
     setHistory((prev) => [...prev.slice(-39), cur]);
     setGameState(next);
@@ -296,6 +347,30 @@ export default function DamasGame() {
     else sound.playMove();
 
     if (next.winner) {
+      const outcome: 'win' | 'loss' | 'draw' =
+        next.winner === 'draw'
+          ? 'draw'
+          : cfg.mode === 'pvp'
+          ? 'win'
+          : next.winner === cfg.humanColor
+          ? 'win'
+          : 'loss';
+      const rewardRes = recordMatchOutcome(progressionRef.current, {
+        outcome,
+        difficulty: cfg.difficulty,
+        mode: cfg.mode,
+        capturesByHuman: matchCapturesRef.current,
+        kingsByHuman: matchKingsRef.current,
+      });
+      setProgression(rewardRes.next);
+      setMatchRewards({
+        deltaTrophies: rewardRes.deltaTrophies,
+        deltaGold: rewardRes.deltaGold,
+        deltaGems: rewardRes.deltaGems,
+        unlockedArenaName: rewardRes.unlockedArena
+          ? `Arena ${rewardRes.unlockedArena.number}: ${rewardRes.unlockedArena.name}`
+          : null,
+      });
       setTimeout(() => setActiveModal('gameover'), 360);
     }
   };
@@ -449,11 +524,26 @@ export default function DamasGame() {
     cancelPendingAI();
     clearSelection();
     clearHint();
+    matchCapturesRef.current = 0;
+    matchKingsRef.current = 0;
+    setMatchRewards(null);
     const nextCfg = override || settings;
     if (override) setSettings(override);
     setGameState(createInitialState({ variant: nextCfg.variant }));
     setHistory([]);
     setActiveModal(null);
+  };
+
+  const handleStartFromHub = (resumeSaved: boolean) => {
+    const activeArena =
+      ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
+    const nextCfg: GameSettings = { ...settings, theme: activeArena.themeKey };
+    setSettings(nextCfg);
+    setDraftSettings(nextCfg);
+    if (!resumeSaved || gameState.winner) {
+      startNewGame(nextCfg);
+    }
+    setScreen('game');
   };
 
   const handleUndo = () => {
@@ -515,10 +605,14 @@ export default function DamasGame() {
 
   const labelFor = (color: PlayerColor) => {
     if (settings.mode === 'ai') {
-      return color === settings.humanColor ? 'VOCÊ' : `IA (${diffLabels[settings.difficulty]})`;
+      return color === settings.humanColor
+        ? progression.playerName || 'VOCÊ'
+        : `IA (${diffLabels[settings.difficulty]})`;
     }
     return color === WHITE ? 'JOGADOR 1' : 'JOGADOR 2';
   };
+
+  const hasSavedMatch = gameState.ply > 0 && !gameState.winner;
 
   const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
   const bottomColor: PlayerColor = isFlipped ? BLACK : WHITE;
@@ -586,7 +680,26 @@ export default function DamasGame() {
         </div>
       )}
 
-      <main className="app-shell">
+      {screen === 'hub' ? (
+        <ArenaHub
+          progression={progression}
+          onUpdateProgression={setProgression}
+          mode={settings.mode}
+          difficulty={settings.difficulty}
+          hasSavedMatch={hasSavedMatch}
+          onChangeModeAndDiff={(mode, diff) => {
+            setSettings((p) => ({ ...p, mode, difficulty: diff }));
+            setDraftSettings((p) => ({ ...p, mode, difficulty: diff }));
+          }}
+          onStartBattle={handleStartFromHub}
+          onOpenSettings={() => {
+            setDraftSettings(settings);
+            setActiveModal('settings');
+          }}
+          isOffline={isOffline}
+        />
+      ) : (
+        <main className="app-shell">
         <header className="topbar">
           <div className="brand">
             <div className="clash-shield-logo" aria-hidden="true">
@@ -617,6 +730,18 @@ export default function DamasGame() {
                 <span>App</span>
               </button>
             )}
+            <button
+              type="button"
+              className="wood-icon-btn"
+              aria-label="Menu Principal"
+              title="Menu Principal"
+              onClick={() => {
+                cancelPendingAI();
+                setScreen('hub');
+              }}
+            >
+              <Home size={17} />
+            </button>
             <button
               type="button"
               className="wood-icon-btn"
@@ -752,7 +877,11 @@ export default function DamasGame() {
               )}
 
               <div className="board-well">
-                <div className="board-grid" role="grid" aria-label="Tabuleiro 8 por 8">
+                <div
+                  className={`board-grid piece-style-${progression.selectedPieceStyle}`}
+                  role="grid"
+                  aria-label="Tabuleiro 8 por 8"
+                >
                   {Array.from({ length: 64 }, (_, idx) => {
                     const r = Math.floor(idx / 8);
                     const c = idx % 8;
@@ -897,6 +1026,7 @@ export default function DamasGame() {
           </nav>
         </div>
       </main>
+      )}
 
       {/* Modal: Configurações */}
       {activeModal === 'settings' && (
@@ -1121,8 +1251,21 @@ export default function DamasGame() {
             </div>
 
             <button type="button" className="btn-full" onClick={() => startNewGame(draftSettings)}>
-              Iniciar Batalha
+              {screen === 'hub' ? 'Salvar Configurações' : 'Iniciar Batalha'}
             </button>
+            {screen === 'game' && (
+              <button
+                type="button"
+                className="btn-full secondary"
+                onClick={() => {
+                  setActiveModal(null);
+                  cancelPendingAI();
+                  setScreen('hub');
+                }}
+              >
+                Voltar ao Menu Principal
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1229,15 +1372,32 @@ export default function DamasGame() {
                 <div className="stat-label">Pretas</div>
               </div>
             </div>
+            {matchRewards && (
+              <div className="rewards-banner">
+                <span>
+                  {matchRewards.deltaTrophies >= 0 ? `+${matchRewards.deltaTrophies}` : matchRewards.deltaTrophies} 🏆
+                </span>
+                <span>+{matchRewards.deltaGold} 🪙</span>
+                {matchRewards.deltaGems > 0 && <span>+{matchRewards.deltaGems} 💎</span>}
+                {matchRewards.unlockedArenaName && (
+                  <strong className="unlocked-arena-note">
+                    Nova Arena: {matchRewards.unlockedArenaName}!
+                  </strong>
+                )}
+              </div>
+            )}
             <button type="button" className="btn-full" onClick={() => startNewGame()}>
               Jogar Novamente
             </button>
             <button
               type="button"
               className="btn-full secondary"
-              onClick={() => setActiveModal(null)}
+              onClick={() => {
+                setActiveModal(null);
+                setScreen('hub');
+              }}
             >
-              Ver Arena
+              Voltar ao Menu
             </button>
           </div>
         </div>

@@ -9,7 +9,7 @@
     "build": "next build && node scripts/postbuild-sw.mjs",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test tests/engine.test.ts"
+    "test": "node --test tests/engine.test.ts tests/progression.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
