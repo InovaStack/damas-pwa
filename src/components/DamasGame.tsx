@@ -3,10 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crown,
-  Download,
-  HelpCircle,
   Home,
-  Settings,
   Swords,
   Volume2,
   VolumeX,
@@ -643,6 +640,8 @@ export default function DamasGame() {
     return color === WHITE ? 'JOGADOR 1' : 'JOGADOR 2';
   };
 
+  const activeArenaObj =
+    ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
   const hasSavedMatch = gameState.ply > 0 && !gameState.winner;
 
   const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
@@ -727,6 +726,9 @@ export default function DamasGame() {
             setDraftSettings(settings);
             setActiveModal('settings');
           }}
+          onOpenRules={() => setActiveModal('rules')}
+          showInstallBtn={showInstallBtn}
+          onInstallApp={handleInstall}
           isOffline={isOffline}
         />
       ) : (
@@ -740,9 +742,8 @@ export default function DamasGame() {
               <span className="brand-title">KING CHECKERS</span>
               <span className="brand-subtitle">
                 <span>
-                  {gameState.variant === VARIANT_BRAZILIAN
-                    ? 'Arena Real • 8×8'
-                    : 'Arena Clássica • 8×8'}
+                  {activeArenaObj.name} •{' '}
+                  {gameState.variant === VARIANT_BRAZILIAN ? 'Brasileiras 8×8' : 'Clássicas 8×8'}
                 </span>
                 {isOffline && <span className="offline-badge">OFFLINE</span>}
               </span>
@@ -750,33 +751,11 @@ export default function DamasGame() {
           </div>
 
           <div className="topbar-actions">
-            {showInstallBtn && (
-              <button
-                type="button"
-                className="wood-icon-btn install-pill"
-                onClick={handleInstall}
-                title="Instalar app"
-              >
-                <Download size={14} />
-                <span>App</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="wood-icon-btn"
-              aria-label="Menu Principal"
-              title="Menu Principal"
-              onClick={() => {
-                cancelPendingAI();
-                setScreen('hub');
-              }}
-            >
-              <Home size={17} />
-            </button>
             <button
               type="button"
               className="wood-icon-btn"
               aria-label="Alternar som"
+              title="Som"
               onClick={() => setSettings((p) => ({ ...p, sound: !p.sound }))}
             >
               {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
@@ -784,21 +763,14 @@ export default function DamasGame() {
             <button
               type="button"
               className="wood-icon-btn"
-              aria-label="Regras"
-              onClick={() => setActiveModal('rules')}
-            >
-              <HelpCircle size={17} />
-            </button>
-            <button
-              type="button"
-              className="wood-icon-btn"
-              aria-label="Configurações"
+              aria-label="Pausar e voltar ao Menu"
+              title="Voltar ao Menu"
               onClick={() => {
-                setDraftSettings(settings);
-                setActiveModal('settings');
+                cancelPendingAI();
+                setScreen('hub');
               }}
             >
-              <Settings size={17} />
+              <Home size={17} />
             </button>
           </div>
         </header>

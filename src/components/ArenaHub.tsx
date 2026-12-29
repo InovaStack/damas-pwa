@@ -7,8 +7,10 @@ import {
   ChevronUp,
   Coins,
   Crown,
+  Download,
   Flame,
   Gem,
+  HelpCircle,
   Lock,
   Play,
   Settings,
@@ -55,6 +57,9 @@ interface ArenaHubProps {
   onChangeModeAndDiff: (mode: 'ai' | 'pvp', difficulty: Difficulty) => void;
   onStartBattle: (resumeSaved: boolean) => void;
   onOpenSettings: () => void;
+  onOpenRules: () => void;
+  showInstallBtn: boolean;
+  onInstallApp: () => void;
   isOffline: boolean;
 }
 
@@ -86,6 +91,9 @@ export default function ArenaHub({
   onChangeModeAndDiff,
   onStartBattle,
   onOpenSettings,
+  onOpenRules,
+  showInstallBtn,
+  onInstallApp,
   isOffline,
 }: ArenaHubProps) {
   const [tab, setTab] = useState<HubTab>('arenas');
@@ -242,17 +250,43 @@ export default function ArenaHub({
               />
               <div className="hero-aerial-vignette" aria-hidden="true" />
 
-              {/* Banner Superior da Arena + Troféus */}
-              <div className="hero-top-banner">
-                <div className="hero-arena-plaque-frame">
-                  <div className="hero-arena-plaque">
-                    ARENA {activeArena.number} • {activeArena.name.toUpperCase()}
+              {/* Banner Superior da Arena + Troféus + Atalho Regras */}
+              <div className="hero-top-row">
+                {showInstallBtn ? (
+                  <button
+                    type="button"
+                    className="hero-corner-btn install"
+                    onClick={onInstallApp}
+                    title="Instalar aplicativo"
+                  >
+                    <Download size={14} />
+                    <span>App</span>
+                  </button>
+                ) : (
+                  <span className="hero-corner-spacer" />
+                )}
+
+                <div className="hero-top-banner">
+                  <div className="hero-arena-plaque-frame">
+                    <div className="hero-arena-plaque">
+                      ARENA {activeArena.number} • {activeArena.name.toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="hero-trophy-pill">
+                    <Trophy size={13} color="#fde047" />
+                    <span>{progression.trophies} Troféus</span>
                   </div>
                 </div>
-                <div className="hero-trophy-pill">
-                  <Trophy size={13} color="#fde047" />
-                  <span>{progression.trophies} Troféus</span>
-                </div>
+
+                <button
+                  type="button"
+                  className="hero-corner-btn"
+                  aria-label="Regras da Arena"
+                  title="Como Jogar / Regras"
+                  onClick={onOpenRules}
+                >
+                  <HelpCircle size={16} />
+                </button>
               </div>
 
               {/* Controles sobre a base da Arena */}
@@ -713,9 +747,17 @@ export default function ArenaHub({
                 </div>
               </div>
 
+              <button type="button" className="btn-full secondary" onClick={onOpenRules}>
+                Regras e Como Jogar
+              </button>
               <button type="button" className="btn-full secondary" onClick={onOpenSettings}>
                 Abrir Configurações da Arena
               </button>
+              {showInstallBtn && (
+                <button type="button" className="btn-full" onClick={onInstallApp}>
+                  Instalar Aplicativo (PWA Offline)
+                </button>
+              )}
             </div>
           </div>
         )}
