@@ -11,12 +11,9 @@ import {
   Lock,
   Play,
   Settings,
-  Shield,
-  ShoppingBag,
   Sparkles,
   Swords,
   Trophy,
-  User,
   Vault,
 } from 'lucide-react';
 import {
@@ -36,7 +33,11 @@ import {
 import type { Difficulty } from '../lib/ai.ts';
 import { sound } from '../lib/sound.ts';
 import {
+  ArenaEmblemIcon,
   BlackCrestEmblem,
+  HubTabProfileIcon,
+  HubTabShopIcon,
+  HubTabVaultIcon,
   PlayerShieldAvatarIcon,
   VikingAvatarIcon,
   WhiteShieldEmblem,
@@ -95,6 +96,7 @@ export default function ArenaHub({
     setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2600);
   };
 
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
   const level = getPlayerLevel(progression.trophies, progression.stats.wins);
   const activeArena =
     ARENAS.find((a) => a.id === progression.selectedArena) || ARENAS[0];
@@ -228,162 +230,164 @@ export default function ArenaHub({
       <div className="hub-scroll">
         {tab === 'arenas' && (
           <div className="hub-section">
-            {/* Cartão da Arena Selecionada + Batalhar */}
-            <div className="arena-hero-card">
-              <div className="arena-hero-top">
-                <div className="arena-mini-board" aria-hidden="true">
-                  {[0, 1, 2, 3].map((i) => {
-                    const isDark = i === 1 || i === 2;
-                    return (
-                      <div
-                        key={i}
-                        style={{
-                          background: isDark ? activeArena.boardDark : activeArena.boardLight,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="arena-hero-info">
-                  <span className="arena-tag">ARENA {activeArena.number}</span>
-                  <h2 className="arena-hero-name">{activeArena.name}</h2>
-                  <p className="arena-hero-sub">{activeArena.subtitle}</p>
-                </div>
-                <div className="trophy-counter">
-                  <Trophy size={15} color="#fde047" />
-                  <span>{progression.trophies}</span>
-                </div>
-              </div>
+            {/* Cartão da Arena Selecionada com Castelo Isométrico + Batalhar */}
+            <div className="arena-hero-card has-castle-art">
+              <img
+                src={`${basePath}/images/arena-hero-castle.jpg`}
+                alt=""
+                aria-hidden="true"
+                className="hero-castle-bg"
+              />
+              <div className="hero-castle-fade" aria-hidden="true" />
 
-              {/* Seleção rápida de modo/dificuldade */}
-              <div className="quick-mode-row">
-                {(['easy', 'medium', 'hard'] as Difficulty[]).map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    className={`mode-chip ${mode === 'ai' && difficulty === lvl ? 'active' : ''}`}
-                    onClick={() => onChangeModeAndDiff('ai', lvl)}
-                  >
-                    {lvl === 'easy' ? 'IA Fácil' : lvl === 'medium' ? 'IA Médio' : 'IA Difícil'}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className={`mode-chip ${mode === 'pvp' ? 'active' : ''}`}
-                  onClick={() => onChangeModeAndDiff('pvp', difficulty)}
-                >
-                  2 Jog.
-                </button>
-              </div>
+              <div className="arena-hero-content">
+                <div className="arena-hero-top">
+                  <div className="arena-hero-emblem" aria-hidden="true">
+                    <ArenaEmblemIcon arenaId={activeArena.id} />
+                  </div>
+                  <div className="arena-hero-info">
+                    <span className="arena-tag">ARENA {activeArena.number}</span>
+                    <h2 className="arena-hero-name">{activeArena.name.toUpperCase()}</h2>
+                    <p className="arena-hero-sub">{activeArena.subtitle}</p>
+                  </div>
+                  <div className="trophy-counter">
+                    <Trophy size={14} color="#fde047" />
+                    <span>{progression.trophies} Troféus</span>
+                  </div>
+                </div>
 
-              <div className="battle-cta-row">
-                {hasSavedMatch && (
+                {/* Seleção rápida de modo/dificuldade */}
+                <div className="quick-mode-row">
+                  {(['easy', 'medium', 'hard'] as Difficulty[]).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      className={`mode-chip ${mode === 'ai' && difficulty === lvl ? 'active' : ''}`}
+                      onClick={() => onChangeModeAndDiff('ai', lvl)}
+                    >
+                      {lvl === 'easy' ? 'IA Fácil' : lvl === 'medium' ? 'IA Médio' : 'IA Difícil'}
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    className="clash-cta secondary"
-                    onClick={() => onStartBattle(true)}
+                    className={`mode-chip ${mode === 'pvp' ? 'active' : ''}`}
+                    onClick={() => onChangeModeAndDiff('pvp', difficulty)}
                   >
-                    <Play size={16} fill="currentColor" />
-                    <span>Continuar</span>
+                    2 Jogadores
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="clash-cta primary"
-                  onClick={() => onStartBattle(false)}
-                >
-                  <Swords size={18} />
-                  <span>BATALHAR NA ARENA</span>
-                </button>
+                </div>
+
+                <div className="battle-cta-row">
+                  {hasSavedMatch && (
+                    <button
+                      type="button"
+                      className="clash-cta secondary"
+                      onClick={() => onStartBattle(true)}
+                    >
+                      <Play size={15} fill="currentColor" />
+                      <span>Continuar</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="clash-cta primary"
+                    onClick={() => onStartBattle(false)}
+                  >
+                    <Swords size={18} color="#fef08a" />
+                    <span>BATALHAR NA ARENA</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Mapa das Arenas & Traçado Sinuoso */}
-            <div className="hub-card">
-              <div className="hub-card-head">
-                <h3>Mapa das Arenas</h3>
-                <span className="hub-pill-tag">
-                  Máx: Arena {highestArena.number}
-                </span>
-              </div>
+            {/* Mapa das Arenas Ilustrado & Traçado Sinuoso Dourado */}
+            <div className="hub-card arena-map-card">
+              <img
+                src={`${basePath}/images/arena-map-bg.jpg`}
+                alt=""
+                aria-hidden="true"
+                className="arena-map-bg-img"
+              />
+              <div className="arena-map-overlay" aria-hidden="true" />
 
-              <div className="arena-trail-container">
-                {/* Traçado SVG sinuoso conectando as 5 Arenas */}
-                <svg
-                  className="arena-trail-svg"
-                  viewBox="0 0 320 420"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M 85 42 C 235 80, 235 125, 235 128 C 235 165, 85 180, 85 214 C 85 250, 235 268, 235 300 C 235 335, 85 352, 85 385"
-                    fill="none"
-                    stroke="rgba(148, 163, 184, 0.25)"
-                    strokeWidth="8"
-                    strokeDasharray="10 8"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M 85 42 C 235 80, 235 125, 235 128 C 235 165, 85 180, 85 214 C 85 250, 235 268, 235 300 C 235 335, 85 352, 85 385"
-                    fill="none"
-                    stroke="#f59e0b"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeDasharray="560"
-                    strokeDashoffset={Math.max(
-                      0,
-                      560 - ((highestArena.number - 1) / (ARENAS.length - 1)) * 560
-                    )}
-                  />
-                </svg>
+              <div className="arena-map-inner">
+                <div className="hub-card-head">
+                  <h3>MAPA DAS ARENAS</h3>
+                  <span className="hub-pill-tag">
+                    Máx: Arena {highestArena.number}
+                  </span>
+                </div>
 
-                <div className="arena-trail-nodes">
-                  {ARENAS.map((arena, idx) => {
-                    const unlocked = progression.trophies >= arena.minTrophies;
-                    const selected = progression.selectedArena === arena.id;
-                    const alignRight = idx % 2 === 1;
-                    return (
-                      <button
-                        key={arena.id}
-                        type="button"
-                        onClick={() => handleSelectArena(arena.id, arena.minTrophies)}
-                        className={`arena-node ${alignRight ? 'right' : 'left'} ${
-                          unlocked ? 'unlocked' : 'locked'
-                        } ${selected ? 'selected' : ''}`}
-                      >
-                        <div className="arena-node-board">
-                          {[0, 1, 2, 3].map((sq) => (
-                            <span
-                              key={sq}
-                              style={{
-                                background:
-                                  sq === 1 || sq === 2 ? arena.boardDark : arena.boardLight,
-                              }}
-                            />
-                          ))}
-                          {!unlocked && (
-                            <div className="node-lock">
-                              <Lock size={14} />
-                            </div>
-                          )}
-                        </div>
-                        <div className="arena-node-meta">
-                          <span className="node-title">
-                            {arena.number}. {arena.name}
-                          </span>
-                          <span className="node-req">
-                            {selected ? (
-                              <span className="node-active-badge">✓ Em Uso</span>
-                            ) : unlocked ? (
-                              'Desbloqueada • Toque para usar'
-                            ) : (
-                              `🔒 ${arena.minTrophies} Troféus`
+                <div className="arena-trail-container">
+                  {/* Traçado SVG sinuoso dourado conectando as 5 Arenas */}
+                  <svg
+                    className="arena-trail-svg"
+                    viewBox="0 0 320 420"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M 110 42 C 235 76, 235 120, 210 128 C 125 155, 85 182, 110 214 C 145 250, 235 268, 210 300 C 180 335, 95 352, 110 386"
+                      fill="none"
+                      stroke="rgba(253, 224, 71, 0.35)"
+                      strokeWidth="7"
+                      strokeDasharray="10 8"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 110 42 C 235 76, 235 120, 210 128 C 125 155, 85 182, 110 214 C 145 250, 235 268, 210 300 C 180 335, 95 352, 110 386"
+                      fill="none"
+                      stroke="#fde047"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray="580"
+                      strokeDashoffset={Math.max(
+                        0,
+                        580 - ((highestArena.number - 1) / (ARENAS.length - 1)) * 580
+                      )}
+                    />
+                  </svg>
+
+                  <div className="arena-trail-nodes">
+                    {ARENAS.map((arena, idx) => {
+                      const unlocked = progression.trophies >= arena.minTrophies;
+                      const selected = progression.selectedArena === arena.id;
+                      const alignRight = idx % 2 === 1;
+                      return (
+                        <button
+                          key={arena.id}
+                          type="button"
+                          onClick={() => handleSelectArena(arena.id, arena.minTrophies)}
+                          className={`arena-node ${alignRight ? 'right' : 'left'} ${
+                            unlocked ? 'unlocked' : 'locked'
+                          } ${selected ? 'selected' : ''}`}
+                        >
+                          <div className="arena-node-emblem">
+                            <ArenaEmblemIcon arenaId={arena.id} />
+                            {!unlocked && (
+                              <div className="node-lock">
+                                <Lock size={13} />
+                              </div>
                             )}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
+                          </div>
+                          <div className="arena-node-meta">
+                            <span className="node-title">
+                              {arena.number}. {arena.name.toUpperCase()}
+                            </span>
+                            <span className="node-req">
+                              {selected ? (
+                                <span className="node-active-badge">✓ Em Uso</span>
+                              ) : unlocked ? (
+                                'Desbloqueada • Toque para usar'
+                              ) : (
+                                `🔒 ${arena.minTrophies} Troféus`
+                              )}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -713,67 +717,55 @@ export default function ArenaHub({
         )}
       </div>
 
-      {/* Barra Inferior do Menu de Acesso (mesmos 5 botões borda dupla bronze/ouro!) */}
-      <div className="bottom-dock">
-        <nav className="action-bar" aria-label="Navegação do Menu">
-          <button
-            type="button"
-            className={`clash-btn ${tab === 'arenas' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('arenas')}
-          >
-            <span className="clash-btn-inner">
-              <Swords size={20} color="#fde68a" />
-              <span>Arenas</span>
-            </span>
-          </button>
+      {/* Barra de Abas Inferior do Menu Principal (estilo Clash Royale) */}
+      <nav className="hub-tabbar" aria-label="Navegação do Menu">
+        <button
+          type="button"
+          className={`hub-tab-btn ${tab === 'arenas' ? 'active' : ''}`}
+          onClick={() => setTab('arenas')}
+        >
+          <Swords size={22} color={tab === 'arenas' ? '#fef08a' : '#cbd5e1'} />
+          <span>Arenas</span>
+        </button>
 
-          <button
-            type="button"
-            className={`clash-btn ${tab === 'journey' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('journey')}
-          >
-            <span className="clash-btn-inner">
-              {claimableJourneyCount > 0 && <span className="dock-badge">{claimableJourneyCount}</span>}
-              <Trophy size={20} color="#fde047" />
-              <span>Jornada</span>
-            </span>
-          </button>
+        <button
+          type="button"
+          className={`hub-tab-btn ${tab === 'journey' ? 'active' : ''}`}
+          onClick={() => setTab('journey')}
+        >
+          {claimableJourneyCount > 0 && <span className="hub-tab-badge">{claimableJourneyCount}</span>}
+          <Trophy size={22} color="#fde047" />
+          <span>Jornada</span>
+        </button>
 
-          <button
-            type="button"
-            className={`clash-btn ${tab === 'shop' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('shop')}
-          >
-            <span className="clash-btn-inner">
-              <ShoppingBag size={20} color="#fde68a" />
-              <span>Loja</span>
-            </span>
-          </button>
+        <button
+          type="button"
+          className={`hub-tab-btn ${tab === 'shop' ? 'active' : ''}`}
+          onClick={() => setTab('shop')}
+        >
+          <HubTabShopIcon />
+          <span>Loja</span>
+        </button>
 
-          <button
-            type="button"
-            className={`clash-btn ${tab === 'vault' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('vault')}
-          >
-            <span className="clash-btn-inner">
-              {readyChestsCount > 0 && <span className="dock-badge">{readyChestsCount}</span>}
-              <Shield size={20} color="#38bdf8" />
-              <span>Cofre</span>
-            </span>
-          </button>
+        <button
+          type="button"
+          className={`hub-tab-btn ${tab === 'vault' ? 'active' : ''}`}
+          onClick={() => setTab('vault')}
+        >
+          {readyChestsCount > 0 && <span className="hub-tab-badge">{readyChestsCount}</span>}
+          <HubTabVaultIcon />
+          <span>Cofre</span>
+        </button>
 
-          <button
-            type="button"
-            className={`clash-btn ${tab === 'profile' ? 'blue' : 'walnut'}`}
-            onClick={() => setTab('profile')}
-          >
-            <span className="clash-btn-inner">
-              <User size={20} color="#e2e8f0" />
-              <span>Perfil</span>
-            </span>
-          </button>
-        </nav>
-      </div>
+        <button
+          type="button"
+          className={`hub-tab-btn ${tab === 'profile' ? 'active' : ''}`}
+          onClick={() => setTab('profile')}
+        >
+          <HubTabProfileIcon />
+          <span>Perfil</span>
+        </button>
+      </nav>
     </div>
   );
 }

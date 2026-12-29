@@ -1499,6 +1499,91 @@ body {
   padding: 3px 9px;
 }
 
+.arena-hero-card.has-castle-art {
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.hero-castle-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 68%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.hero-castle-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 25, 50, 0.98) 0%,
+    rgba(13, 25, 50, 0.88) 42%,
+    rgba(13, 25, 50, 0.35) 100%
+  );
+  pointer-events: none;
+}
+
+.arena-hero-content {
+  position: relative;
+  z-index: 1;
+}
+
+.arena-hero-emblem {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+}
+
+.arena-iso-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arena-map-card {
+  position: relative;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.arena-map-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.arena-map-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 20, 42, 0.75) 0%,
+    rgba(10, 20, 42, 0.25) 28%,
+    rgba(10, 20, 42, 0.28) 78%,
+    rgba(8, 16, 34, 0.72) 100%
+  );
+  pointer-events: none;
+}
+
+.arena-map-inner {
+  position: relative;
+  z-index: 1;
+}
+
 /* Traçado Sinuoso de Arenas */
 .arena-trail-container {
   position: relative;
@@ -1512,6 +1597,7 @@ body {
   height: 100%;
   pointer-events: none;
   z-index: 0;
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.7));
 }
 
 .arena-trail-nodes {
@@ -1528,14 +1614,15 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 13px;
-  border: 2px solid rgba(147, 197, 253, 0.25);
-  background: linear-gradient(180deg, rgba(16, 33, 66, 0.94), rgba(9, 20, 42, 0.96));
+  border: 2px solid rgba(147, 197, 253, 0.35);
+  background: linear-gradient(180deg, rgba(19, 39, 76, 0.92), rgba(10, 22, 46, 0.95));
+  backdrop-filter: blur(4px);
   color: #fff;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.65);
 }
 
 .arena-node.left {
@@ -1552,31 +1639,32 @@ body {
 
 .arena-node.selected {
   border-color: #fde047;
-  background: linear-gradient(180deg, rgba(30, 64, 128, 0.96), rgba(16, 38, 79, 0.98));
-  box-shadow: 0 0 16px rgba(250, 204, 21, 0.35), 0 4px 12px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, rgba(30, 64, 128, 0.95), rgba(16, 38, 79, 0.98));
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), 0 5px 14px rgba(0, 0, 0, 0.7);
 }
 
 .arena-node.locked {
-  opacity: 0.72;
+  opacity: 0.88;
 }
 
-.arena-node-board {
+.arena-node-emblem {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  border: 1.5px solid #eab354;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  overflow: hidden;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
 }
 
 .node-lock {
   position: absolute;
-  inset: 0;
-  background: rgba(5, 11, 24, 0.65);
+  bottom: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #94a3b8;
   display: grid;
   place-items: center;
   color: #fde047;
@@ -2069,4 +2157,72 @@ body {
   background: radial-gradient(circle at 32% 26%, #4c1d95, #1e1b4b);
   border-color: #a855f7;
   box-shadow: 0 3px 0 #0f0720, 0 6px 9px rgba(0, 0, 0, 0.75), 0 0 10px rgba(168, 85, 247, 0.45);
+}
+
+/* Barra de Abas do Menu Principal (5 colunas estilo Clash Royale) */
+.hub-tabbar {
+  width: calc(100% + 20px);
+  margin: 0 -10px calc(-8px - var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: linear-gradient(180deg, #132340 0%, #091326 100%);
+  border-top: 2px solid #496c9e;
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.75);
+}
+
+.hub-tab-btn {
+  position: relative;
+  appearance: none;
+  border: none;
+  border-right: 1px solid rgba(147, 197, 253, 0.12);
+  background: transparent;
+  color: #cbd5e1;
+  padding: 8px 4px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hub-tab-btn:last-child {
+  border-right: none;
+}
+
+.hub-tab-btn.active {
+  background: linear-gradient(180deg, #4f9cff 0%, #2563eb 52%, #1a44b5 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgba(147, 197, 253, 0.35);
+}
+
+.hub-tab-svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.6));
+}
+
+.hub-tab-badge {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
 }

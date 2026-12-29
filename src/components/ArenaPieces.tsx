@@ -302,3 +302,96 @@ export function DockVsIaIcon() {
     </svg>
   );
 }
+
+export function ArenaEmblemIcon({ arenaId }: { arenaId: string }) {
+  if (arenaId === 'arena2') {
+    return (
+      <svg viewBox="0 0 48 48" className="arena-iso-svg" aria-hidden="true">
+        <path d="M24 6l14 9v18l-14 9-14-9V15z" fill="#1e40af" stroke="#93c5fd" strokeWidth="1.6" />
+        <path d="M24 6l14 9-14 8-14-8z" fill="#60a5fa" />
+        <path d="M24 12l5 7-5 7-5-7z" fill="#e0f2fe" />
+        <path d="M12 20l4-4v14l-4-2zM36 20l-4-4v14l4-2z" fill="#3b82f6" />
+      </svg>
+    );
+  }
+  if (arenaId === 'arena3') {
+    return (
+      <svg viewBox="0 0 48 48" className="arena-iso-svg" aria-hidden="true">
+        <ellipse cx="24" cy="25" rx="14" ry="12" fill="#7c4218" stroke="#f59e0b" strokeWidth="1.8" />
+        <ellipse cx="24" cy="21" rx="14" ry="8" fill="#a55b22" stroke="#fde68a" strokeWidth="1.2" />
+        <path d="M12 24h24M12 29h24" stroke="#475569" strokeWidth="2.5" />
+        <rect x="21" y="21" width="6" height="6" rx="1" fill="#fbbf24" stroke="#451a03" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (arenaId === 'arena4') {
+    return (
+      <svg viewBox="0 0 48 48" className="arena-iso-svg" aria-hidden="true">
+        <path d="M10 35V19l6-5 8 4 8-4 6 5v16l-14 6z" fill="#d97706" stroke="#fef08a" strokeWidth="1.6" />
+        <path d="M16 14v19M32 14v19M24 18v21" stroke="#78350f" strokeWidth="1.4" />
+        <path d="M14 14l2-6 2 6M30 14l2-6 2 6M21 18l3-7 3 7" fill="#fde047" />
+        <rect x="20" y="28" width="8" height="9" rx="4" fill="#451a03" />
+      </svg>
+    );
+  }
+  if (arenaId === 'arena5') {
+    return (
+      <svg viewBox="0 0 48 48" className="arena-iso-svg" aria-hidden="true">
+        <path d="M6 20l10-4 8 10 8-10 10 4-6 12-12 8-12-8z" fill="#312e81" stroke="#c084fc" strokeWidth="1.6" />
+        <path d="M18 14l6-6 6 6-2 16h-8z" fill="#64748b" stroke="#e2e8f0" strokeWidth="1.2" />
+        <circle cx="24" cy="18" r="3" fill="#a855f7" stroke="#f3e8ff" strokeWidth="1" />
+      </svg>
+    );
+  }
+  // Arena 1: Pátio Real Isométrico
+  return (
+    <svg viewBox="0 0 48 48" className="arena-iso-svg" aria-hidden="true">
+      <polygon points="24,18 40,26 24,35 8,26" fill="#cbd5e1" stroke="#475569" strokeWidth="1.4" />
+      <polygon points="24,18 32,22 24,26 16,22" fill="#2a476e" />
+      <polygon points="16,22 24,26 16,30 8,26" fill="#e6dfd1" />
+      <polygon points="32,22 40,26 32,30 24,26" fill="#e6dfd1" />
+      <polygon points="24,26 32,30 24,35 16,30" fill="#2a476e" />
+      {/* Torres */}
+      <rect x="8" y="13" width="6" height="12" rx="1" fill="#64748b" stroke="#1e293b" strokeWidth="1" />
+      <rect x="34" y="13" width="6" height="12" rx="1" fill="#64748b" stroke="#1e293b" strokeWidth="1" />
+      <rect x="21" y="7" width="6" height="11" rx="1" fill="#94a3b8" stroke="#1e293b" strokeWidth="1" />
+      <path d="M8 13l3-4 3 4M34 13l3-4 3 4M21 7l3-4 3 4" fill="#1d4ed8" />
+      <rect x="20" y="31" width="8" height="7" rx="1" fill="#7c4218" stroke="#f59e0b" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export function HubTabShopIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="hub-tab-svg" aria-hidden="true">
+      <path d="M5 12h18v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V12z" fill="#92400e" stroke="#fde047" strokeWidth="1.5" />
+      <path d="M4 12l2-6h16l2 6H4z" fill="#d97706" stroke="#fef08a" strokeWidth="1.4" />
+      <circle cx="11" cy="11" r="2.2" fill="#fde047" />
+      <circle cx="15" cy="10" r="2.2" fill="#fef08a" />
+      <circle cx="18" cy="11.5" r="2" fill="#f59e0b" />
+      <rect x="12" y="14" width="4" height="4" rx="1" fill="#fde047" stroke="#451a03" strokeWidth="0.9" />
+    </svg>
+  );
+}
+
+export function HubTabVaultIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="hub-tab-svg" aria-hidden="true">
+      <rect x="5" y="9" width="18" height="14" rx="3" fill="#78350f" stroke="#94a3b8" strokeWidth="1.8" />
+      <path d="M5 14h18" stroke="#cbd5e1" strokeWidth="2.2" />
+      <path d="M10 9V6h8v3" fill="none" stroke="#cbd5e1" strokeWidth="1.8" />
+      <rect x="12" y="12.5" width="4" height="4.5" rx="1" fill="#fbbf24" stroke="#451a03" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+export function HubTabProfileIcon() {
+  return (
+    <svg viewBox="0 0 28 28" className="hub-tab-svg" aria-hidden="true">
+      <path d="M6 12C3.5 9.5 4 6 6.5 4.5c0 2.5 1.4 4.2 3.2 5.2M22 12c2.5-2.5 2-6-.5-7.5 0 2.5-1.4 4.2-3.2 5.2" fill="#f8fafc" stroke="#334155" strokeWidth="1.2" />
+      <path d="M8 14c0-3.8 2.7-6.5 6-6.5s6 2.7 6 6.5v5.5c0 3-2.7 4.8-6 4.8s-6-1.8-6-4.8V14z" fill="#94a3b8" stroke="#1e293b" strokeWidth="1.4" />
+      <rect x="12.8" y="8" width="2.4" height="8" rx="0.8" fill="#fde047" />
+      <path d="M10 18h8" stroke="#1e293b" strokeWidth="1.6" />
+    </svg>
+  );
+}
