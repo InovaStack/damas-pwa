@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WHITE,
-  BLACK,
   VARIANT_BRAZILIAN,
   VARIANT_CLASSIC,
   createInitialState,
   countPieces,
   getLegalMoves,
   applyMove,
-} from '../js/engine.js';
-import { chooseBestMove } from '../js/ai.js';
+  type Board,
+  type Cell,
+} from '../src/lib/engine.ts';
+import { chooseBestMove } from '../src/lib/ai.ts';
 
-function emptyBoard() {
-  return Array.from({ length: 8 }, () => Array(8).fill(null));
+function emptyBoard(): Board {
+  return Array.from({ length: 8 }, () => Array<Cell>(8).fill(null));
 }
 
 test('Tabuleiro inicial tem 12 peças brancas e 12 pretas nas casas escuras', () => {
@@ -25,14 +26,14 @@ test('Tabuleiro inicial tem 12 peças brancas e 12 pretas nas casas escuras', ()
   assert.equal(counts.bKings, 0);
 
   const moves = getLegalMoves(state);
-  assert.equal(moves.length, 7); // 7 lances de abertura possíveis para brancas
+  assert.equal(moves.length, 7);
 });
 
 test('Damas Brasileiras: pedra captura para trás e aplica captura obrigatória', () => {
   const board = emptyBoard();
   board[3][2] = 'w';
-  board[4][3] = 'b'; // atrás da branca!
-  board[2][1] = 'w'; // outra peça que teria lance simples, mas captura é obrigatória
+  board[4][3] = 'b';
+  board[2][1] = 'w';
 
   const state = createInitialState({ board, turn: WHITE, variant: VARIANT_BRAZILIAN });
   const moves = getLegalMoves(state);
@@ -45,11 +46,9 @@ test('Damas Brasileiras: pedra captura para trás e aplica captura obrigatória'
 
 test('Damas Brasileiras: Lei da Maioria exige capturar o maior número de peças', () => {
   const board = emptyBoard();
-  // Peça 1: captura 1 peça
   board[5][0] = 'w';
   board[4][1] = 'b';
 
-  // Peça 2: captura 2 peças em sequência
   board[5][4] = 'w';
   board[4][5] = 'b';
   board[2][5] = 'b';
@@ -66,8 +65,8 @@ test('Damas Brasileiras: Lei da Maioria exige capturar o maior número de peças
 test('Damas Brasileiras: pedra que passa pela linha de coroação em captura múltipla não vira Dama', () => {
   const board = emptyBoard();
   board[2][1] = 'w';
-  board[1][2] = 'b'; // salta para (0,3)
-  board[1][4] = 'b'; // continua capturando para trás até (2,5)
+  board[1][2] = 'b';
+  board[1][4] = 'b';
 
   const state = createInitialState({ board, turn: WHITE, variant: VARIANT_BRAZILIAN });
   const moves = getLegalMoves(state);
@@ -80,14 +79,14 @@ test('Damas Brasileiras: pedra que passa pela linha de coroação em captura mú
   assert.equal(moves[0].promotes, false);
 
   const next = applyMove(state, moves[0]);
-  assert.equal(next.board[2][5], 'w'); // continua pedra
+  assert.equal(next.board[2][5], 'w');
 });
 
 test('Damas Brasileiras: Dama voadora captura à distância e pode parar além da peça', () => {
   const board = emptyBoard();
   board[6][1] = 'W';
   board[4][3] = 'b';
-  board[1][6] = 'w'; // peça amiga em (1,6) limita pouso a (3,4) ou (2,5)
+  board[1][6] = 'w';
 
   const state = createInitialState({ board, turn: WHITE, variant: VARIANT_BRAZILIAN });
   const moves = getLegalMoves(state);
@@ -106,7 +105,7 @@ test('Damas Brasileiras: Dama voadora encadeia captura na mesma diagonal', () =>
   const state = createInitialState({ board, turn: WHITE, variant: VARIANT_BRAZILIAN });
   const moves = getLegalMoves(state);
 
-  assert.equal(moves.length, 2); // passa por (3,4) ou (2,5) e captura (1,6) -> (0,7)
+  assert.equal(moves.length, 2);
   assert.ok(moves.every((m) => m.captured.length === 2 && m.to[0] === 0 && m.to[1] === 7));
 });
 
@@ -114,7 +113,7 @@ test('Damas Clássicas: pedra não captura para trás e promove ao atingir últi
   const board = emptyBoard();
   board[2][1] = 'w';
   board[1][2] = 'b';
-  board[3][2] = 'b'; // atrás, não deve poder capturar na clássica
+  board[3][2] = 'b';
 
   const state = createInitialState({ board, turn: WHITE, variant: VARIANT_CLASSIC });
   const moves = getLegalMoves(state);
@@ -125,12 +124,12 @@ test('Damas Clássicas: pedra não captura para trás e promove ao atingir últi
 
   const next = applyMove(state, moves[0]);
   assert.equal(next.board[0][3], 'W');
-  assert.equal(next.winner, null); // preta (3,2) ainda pode jogar
+  assert.equal(next.winner, null);
 });
 
 test('IA escolhe lances válidos em todos os níveis de dificuldade', () => {
   const state = createInitialState();
-  for (const level of ['easy', 'medium', 'hard']) {
+  for (const level of ['easy', 'medium', 'hard'] as const) {
     const move = chooseBestMove(state, level);
     assert.ok(move, `IA (${level}) deve retornar um lance`);
     const legal = getLegalMoves(state);
@@ -149,7 +148,7 @@ test('Empate após 40 meios-lances sem captura nem avanço de pedra', () => {
   const board = emptyBoard();
   board[0][1] = 'W';
   board[7][6] = 'B';
-  let state = createInitialState({ board, turn: WHITE });
+  const state = createInitialState({ board, turn: WHITE });
   state.noProgressPlies = 39;
 
   const moves = getLegalMoves(state);

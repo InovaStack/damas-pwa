@@ -1,45 +1,73 @@
 /**
- * Motor completo de Damas (Brasileiras e Clássicas).
- * Compatível com Browser (ES Modules) e Node.js (testes unitários).
+ * Motor completo de Damas (Brasileiras e Clássicas) em TypeScript.
  */
 
-export const VARIANT_BRAZILIAN = 'brazilian';
-export const VARIANT_CLASSIC = 'classic';
+export const VARIANT_BRAZILIAN = 'brazilian' as const;
+export const VARIANT_CLASSIC = 'classic' as const;
 
-export const WHITE = 'w';
-export const BLACK = 'b';
+export const WHITE = 'w' as const;
+export const BLACK = 'b' as const;
 
-export function isWhite(piece) {
+export type PlayerColor = 'w' | 'b';
+export type PieceCode = 'w' | 'W' | 'b' | 'B';
+export type Cell = PieceCode | null;
+export type Board = Cell[][];
+export type Variant = 'brazilian' | 'classic';
+export type Coord = [number, number];
+
+export interface Move {
+  from: Coord;
+  to: Coord;
+  steps: Coord[];
+  captured: Coord[];
+  promotes: boolean;
+}
+
+export type EndReason = 'no_pieces' | 'no_moves' | 'twenty_moves' | 'repetition' | 'resign' | null;
+
+export interface GameState {
+  board: Board;
+  turn: PlayerColor;
+  variant: Variant;
+  noProgressPlies: number;
+  ply: number;
+  winner: PlayerColor | 'draw' | null;
+  endReason: EndReason;
+  positionCounts: Record<string, number>;
+  lastMove: Move | null;
+}
+
+export function isWhite(piece: Cell): boolean {
   return piece === 'w' || piece === 'W';
 }
 
-export function isBlack(piece) {
+export function isBlack(piece: Cell): boolean {
   return piece === 'b' || piece === 'B';
 }
 
-export function isKing(piece) {
+export function isKing(piece: Cell): boolean {
   return piece === 'W' || piece === 'B';
 }
 
-export function getOwner(piece) {
+export function getOwner(piece: Cell): PlayerColor | null {
   if (!piece) return null;
   return isWhite(piece) ? WHITE : BLACK;
 }
 
-export function getOpponent(player) {
+export function getOpponent(player: PlayerColor): PlayerColor {
   return player === WHITE ? BLACK : WHITE;
 }
 
-export function inBounds(r, c) {
+export function inBounds(r: number, c: number): boolean {
   return r >= 0 && r < 8 && c >= 0 && c < 8;
 }
 
-export function isDarkSquare(r, c) {
+export function isDarkSquare(r: number, c: number): boolean {
   return (r + c) % 2 === 1;
 }
 
-export function createInitialBoard() {
-  const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+export function createInitialBoard(): Board {
+  const board: Board = Array.from({ length: 8 }, () => Array<Cell>(8).fill(null));
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       if (!isDarkSquare(r, c)) continue;
@@ -50,31 +78,11 @@ export function createInitialBoard() {
   return board;
 }
 
-export function cloneBoard(board) {
+export function cloneBoard(board: Board): Board {
   return board.map((row) => row.slice());
 }
 
-export function createInitialState(options = {}) {
-  const variant = options.variant === VARIANT_CLASSIC ? VARIANT_CLASSIC : VARIANT_BRAZILIAN;
-  const board = options.board ? cloneBoard(options.board) : createInitialBoard();
-  const turn = options.turn === BLACK ? BLACK : WHITE;
-  const state = {
-    board,
-    turn,
-    variant,
-    noProgressPlies: 0,
-    ply: 0,
-    winner: null, // 'w' | 'b' | 'draw' | null
-    endReason: null, // 'no_pieces' | 'no_moves' | 'twenty_moves' | 'repetition' | 'resign'
-    positionCounts: {},
-    lastMove: null,
-  };
-  const key = serializePosition(state.board, state.turn);
-  state.positionCounts[key] = 1;
-  return state;
-}
-
-export function serializePosition(board, turn) {
+export function serializePosition(board: Board, turn: PlayerColor): string {
   let s = turn + ':';
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -86,7 +94,35 @@ export function serializePosition(board, turn) {
   return s;
 }
 
-export function countPieces(board) {
+export function createInitialState(
+  options: { variant?: Variant; board?: Board; turn?: PlayerColor } = {}
+): GameState {
+  const variant: Variant =
+    options.variant === VARIANT_CLASSIC ? VARIANT_CLASSIC : VARIANT_BRAZILIAN;
+  const board = options.board ? cloneBoard(options.board) : createInitialBoard();
+  const turn: PlayerColor = options.turn === BLACK ? BLACK : WHITE;
+  const state: GameState = {
+    board,
+    turn,
+    variant,
+    noProgressPlies: 0,
+    ply: 0,
+    winner: null,
+    endReason: null,
+    positionCounts: {},
+    lastMove: null,
+  };
+  const key = serializePosition(state.board, state.turn);
+  state.positionCounts[key] = 1;
+  return state;
+}
+
+export function countPieces(board: Board): {
+  w: number;
+  b: number;
+  wKings: number;
+  bKings: number;
+} {
   let w = 0;
   let b = 0;
   let wKings = 0;
@@ -107,14 +143,14 @@ export function countPieces(board) {
   return { w, b, wKings, bKings };
 }
 
-const ALL_DIRS = [
+const ALL_DIRS: Coord[] = [
   [-1, -1],
   [-1, 1],
   [1, -1],
   [1, 1],
 ];
 
-function getForwardDirs(player) {
+function getForwardDirs(player: PlayerColor): Coord[] {
   return player === WHITE
     ? [
         [-1, -1],
@@ -126,26 +162,34 @@ function getForwardDirs(player) {
       ];
 }
 
-function promotesAt(r, player) {
+function promotesAt(r: number, player: PlayerColor): boolean {
   return (player === WHITE && r === 0) || (player === BLACK && r === 7);
 }
 
-function promotePiece(piece, player) {
+function promotePiece(piece: PieceCode, player: PlayerColor): PieceCode {
   if (isKing(piece)) return piece;
   return player === WHITE ? 'W' : 'B';
 }
 
-/**
- * Gera todas as sequências de captura a partir de (startR, startC).
- */
-function findCapturesFrom(board, startR, startC, piece, variant) {
-  const player = getOwner(piece);
+function findCapturesFrom(
+  board: Board,
+  startR: number,
+  startC: number,
+  piece: PieceCode,
+  variant: Variant
+): Move[] {
+  const player = getOwner(piece) as PlayerColor;
   const king = isKing(piece);
-  const results = [];
+  const results: Move[] = [];
 
-  // No tabuleiro durante a captura múltipla, peças já capturadas permanecem bloqueando
-  // (regra brasileira/internacional e clássica: não pode pular a mesma peça duas vezes).
-  function dfs(r, c, currentPiece, steps, captured, capturedSet) {
+  function dfs(
+    r: number,
+    c: number,
+    currentPiece: PieceCode,
+    steps: Coord[],
+    captured: Coord[],
+    capturedSet: Set<string>
+  ) {
     let foundContinuation = false;
 
     if (variant === VARIANT_CLASSIC) {
@@ -170,7 +214,6 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
           nextSet.add(midKey);
           const nextSteps = steps.concat([[lr, lc]]);
 
-          // Na variante clássica, pedra que alcança a última linha promove e encerra o turno.
           if (!isKing(currentPiece) && promotesAt(lr, player)) {
             results.push({
               from: [startR, startC],
@@ -185,7 +228,6 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
         }
       }
     } else {
-      // Damas Brasileiras
       if (isKing(currentPiece)) {
         for (const [dr, dc] of ALL_DIRS) {
           let sr = r + dr;
@@ -195,7 +237,6 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
             if (cell !== null && !(sr === startR && sc === startC)) {
               const midKey = `${sr},${sc}`;
               if (getOwner(cell) !== player && !capturedSet.has(midKey)) {
-                // Encontrou peça adversária não capturada; verificar casas livres atrás dela
                 let lr = sr + dr;
                 let lc = sc + dc;
                 while (inBounds(lr, lc)) {
@@ -211,14 +252,13 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
                   lc += dc;
                 }
               }
-              break; // Não pode pular duas peças na mesma direção de uma vez
+              break;
             }
             sr += dr;
             sc += dc;
           }
         }
       } else {
-        // Pedra brasileira: captura para frente e para trás (1 casa de distância)
         for (const [dr, dc] of ALL_DIRS) {
           const mr = r + dr;
           const mc = c + dc;
@@ -238,7 +278,6 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
             const nextSet = new Set(capturedSet);
             nextSet.add(midKey);
             const nextSteps = steps.concat([[lr, lc]]);
-            // Na regra brasileira, pedra NÃO promove no meio da captura múltipla; só ao parar!
             dfs(lr, lc, currentPiece, nextSteps, nextCaptured, nextSet);
           }
         }
@@ -261,13 +300,16 @@ function findCapturesFrom(board, startR, startC, piece, variant) {
   return results;
 }
 
-/**
- * Gera movimentos simples (sem captura) a partir de (r, c).
- */
-function findSimpleMovesFrom(board, r, c, piece, variant) {
-  const player = getOwner(piece);
+function findSimpleMovesFrom(
+  board: Board,
+  r: number,
+  c: number,
+  piece: PieceCode,
+  variant: Variant
+): Move[] {
+  const player = getOwner(piece) as PlayerColor;
   const king = isKing(piece);
-  const moves = [];
+  const moves: Move[] = [];
 
   if (king && variant === VARIANT_BRAZILIAN) {
     for (const [dr, dc] of ALL_DIRS) {
@@ -305,14 +347,10 @@ function findSimpleMovesFrom(board, r, c, piece, variant) {
   return moves;
 }
 
-/**
- * Retorna todos os lances legais para o jogador da vez.
- * Aplica captura obrigatória e, em Damas Brasileiras, a Lei da Maioria.
- */
-export function getLegalMoves(state) {
+export function getLegalMoves(state: GameState): Move[] {
   if (state.winner) return [];
   const { board, turn, variant } = state;
-  let captures = [];
+  let captures: Move[] = [];
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -336,7 +374,7 @@ export function getLegalMoves(state) {
     return captures;
   }
 
-  let simpleMoves = [];
+  let simpleMoves: Move[] = [];
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const piece = board[r][c];
@@ -350,15 +388,12 @@ export function getLegalMoves(state) {
   return simpleMoves;
 }
 
-/**
- * Aplica um lance validado e retorna o novo estado imutável do jogo.
- */
-export function applyMove(state, move) {
+export function applyMove(state: GameState, move: Move): GameState {
   const nextBoard = cloneBoard(state.board);
   const [fr, fc] = move.from;
   const [tr, tc] = move.to;
-  const movingPiece = nextBoard[fr][fc];
-  const player = getOwner(movingPiece);
+  const movingPiece = nextBoard[fr][fc] as PieceCode;
+  const player = getOwner(movingPiece) as PlayerColor;
 
   nextBoard[fr][fc] = null;
   for (const [cr, cc] of move.captured) {
@@ -377,7 +412,7 @@ export function applyMove(state, move) {
   const posKey = serializePosition(nextBoard, nextTurn);
   nextPositionCounts[posKey] = (nextPositionCounts[posKey] || 0) + 1;
 
-  const nextState = {
+  const nextState: GameState = {
     board: nextBoard,
     turn: nextTurn,
     variant: state.variant,
@@ -389,7 +424,6 @@ export function applyMove(state, move) {
     lastMove: move,
   };
 
-  // Verificar condições de fim de jogo
   const counts = countPieces(nextBoard);
   if (counts.w === 0) {
     nextState.winner = BLACK;
@@ -424,12 +458,9 @@ export function applyMove(state, move) {
   return nextState;
 }
 
-/**
- * Formata um lance em notação amigável (ex: c3-d4 ou c3×e5).
- */
-export function formatMoveNotation(move) {
+export function formatMoveNotation(move: Move): string {
   const files = 'abcdefgh';
-  const sq = ([r, c]) => `${files[c]}${8 - r}`;
+  const sq = ([r, c]: Coord) => `${files[c]}${8 - r}`;
   const sep = move.captured.length > 0 ? '×' : '–';
   return [sq(move.from), ...move.steps.map(sq)].join(sep);
 }

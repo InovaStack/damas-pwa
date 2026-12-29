@@ -1,17 +1,26 @@
 {
   "name": "damas-pwa",
-  "version": "1.0.0",
-  "description": "Jogo de Damas completo otimizado para celulares com PWA offline, IA em 3 níveis e modo 2 jogadores.",
+  "version": "2.0.0",
+  "description": "Jogo de Damas completo em Next.js otimizado para celulares com mesa 3D, PWA offline, IA em 3 níveis e modo 2 jogadores.",
+  "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/engine.test.js"
+    "dev": "next dev",
+    "build": "next build && node scripts/postbuild-sw.mjs",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "node --test tests/engine.test.ts"
   },
-  "keywords": [
-    "damas",
-    "checkers",
-    "pwa",
-    "mobile",
-    "game"
-  ],
-  "license": "MIT"
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.3"
+  }
 }

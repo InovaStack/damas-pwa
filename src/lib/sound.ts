@@ -1,18 +1,14 @@
-/**
- * Feedback sonoro (Web Audio API) e tátil (Vibration API) sem dependências externas.
- */
-
 class SoundManager {
-  constructor() {
-    this.ctx = null;
-    this.soundEnabled = true;
-    this.hapticsEnabled = true;
-  }
+  private ctx: AudioContext | null = null;
+  soundEnabled = true;
+  hapticsEnabled = true;
 
-  _ensureCtx() {
+  private ensureCtx(): AudioContext | null {
     if (!this.soundEnabled) return null;
     if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
@@ -23,7 +19,7 @@ class SoundManager {
     return this.ctx;
   }
 
-  vibrate(pattern) {
+  vibrate(pattern: number | number[]) {
     if (!this.hapticsEnabled) return;
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
@@ -36,7 +32,7 @@ class SoundManager {
 
   playMove() {
     this.vibrate(12);
-    const ctx = this._ensureCtx();
+    const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const now = ctx.currentTime;
@@ -57,7 +53,7 @@ class SoundManager {
 
   playCapture() {
     this.vibrate([18, 25, 22]);
-    const ctx = this._ensureCtx();
+    const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const now = ctx.currentTime;
@@ -78,7 +74,7 @@ class SoundManager {
 
   playKing() {
     this.vibrate([20, 30, 35]);
-    const ctx = this._ensureCtx();
+    const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const notes = [440, 554.37, 659.25];
@@ -100,7 +96,7 @@ class SoundManager {
 
   playWin() {
     this.vibrate([30, 40, 30, 40, 60]);
-    const ctx = this._ensureCtx();
+    const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -122,7 +118,7 @@ class SoundManager {
 
   playInvalid() {
     this.vibrate([12, 20, 12]);
-    const ctx = this._ensureCtx();
+    const ctx = this.ensureCtx();
     if (!ctx) return;
 
     const now = ctx.currentTime;

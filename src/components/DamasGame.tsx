@@ -1,0 +1,1230 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Crown,
+  Download,
+  HelpCircle,
+  Info,
+  Lightbulb,
+  Palette,
+  RotateCcw,
+  Settings,
+  Undo2,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  BLACK,
+  VARIANT_BRAZILIAN,
+  VARIANT_CLASSIC,
+  WHITE,
+  applyMove,
+  countPieces,
+  createInitialState,
+  formatMoveNotation,
+  getLegalMoves,
+  getOwner,
+  isDarkSquare,
+  isKing,
+  isWhite,
+  type Coord,
+  type GameState,
+  type Move,
+  type PlayerColor,
+  type Variant,
+} from '../lib/engine.ts';
+import { chooseBestMove, type Difficulty } from '../lib/ai.ts';
+import { sound } from '../lib/sound.ts';
+
+type ThemeId = 'navy' | 'wood' | 'emerald';
+type GameMode = 'ai' | 'pvp';
+type ModalId = 'settings' | 'rules' | 'gameover' | 'ios' | null;
+
+interface GameSettings {
+  mode: GameMode;
+  difficulty: Difficulty;
+  humanColor: PlayerColor;
+  variant: Variant;
+  theme: ThemeId;
+  sound: boolean;
+  haptics: boolean;
+  coords: boolean;
+  autoFlip: boolean;
+  depth3d: boolean;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const STORAGE_KEY = 'damas_next_state_v1';
+const SETTINGS_KEY = 'damas_next_settings_v1';
+const THEMES: ThemeId[] = ['navy', 'wood', 'emerald'];
+const THEME_META_COLORS: Record<ThemeId, string> = {
+  navy: '#040a17',
+  wood: '#120d09',
+  emerald: '#07140f',
+};
+
+const DEFAULT_SETTINGS: GameSettings = {
+  mode: 'ai',
+  difficulty: 'medium',
+  humanColor: WHITE,
+  variant: VARIANT_BRAZILIAN,
+  theme: 'navy',
+  sound: true,
+  haptics: true,
+  coords: true,
+  autoFlip: false,
+  depth3d: true,
+};
+
+const FILES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+export default function DamasGame() {
+  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [draftSettings, setDraftSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [gameState, setGameState] = useState<GameState>(() =>
+    createInitialState({ variant: VARIANT_BRAZILIAN })
+  );
+  const [history, setHistory] = useState<GameState[]>([]);
+  const [selectedOrigin, setSelectedOrigin] = useState<Coord | null>(null);
+  const [activeSequences, setActiveSequences] = useState<Move[]>([]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [hintMove, setHintMove] = useState<Move | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [activeModal, setActiveModal] = useState<ModalId>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [showInstallBtn, setShowInstallBtn] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  const workerRef = useRef<Worker | null>(null);
+  const aiRequestIdRef = useRef(0);
+  const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
+  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
+
+  // Refs sempre atualizados para callbacks do Worker
+  const stateRef = useRef(gameState);
+  stateRef.current = gameState;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  // Hidratação inicial (localStorage + Worker + PWA)
+  useEffect(() => {
+    let loadedSettings = DEFAULT_SETTINGS;
+    try {
+      const rawSettings = localStorage.getItem(SETTINGS_KEY);
+      if (rawSettings) {
+        loadedSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) };
+      }
+    } catch {
+      // ignore
+    }
+    setSettings(loadedSettings);
+    setDraftSettings(loadedSettings);
+
+    try {
+      const rawGame = localStorage.getItem(STORAGE_KEY);
+      if (rawGame) {
+        const parsed = JSON.parse(rawGame);
+        if (parsed?.gameState?.board) {
+          setGameState(parsed.gameState);
+          setHistory(Array.isArray(parsed.history) ? parsed.history : []);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setHydrated(true);
+
+    // Iniciar Web Worker da IA
+    if (typeof Worker !== 'undefined') {
+      try {
+        const worker = new Worker(new URL('../workers/ai.worker.ts', import.meta.url));
+        worker.addEventListener('message', (e) => {
+          const { id, move, error } = e.data;
+          if (id !== aiRequestIdRef.current) return;
+          setAiBusy(false);
+          if (error || !move) {
+            const fallback = chooseBestMove(stateRef.current, settingsRef.current.difficulty);
+            if (fallback) commitMoveRef.current(fallback);
+            return;
+          }
+          commitMoveRef.current(move);
+        });
+        workerRef.current = worker;
+      } catch {
+        workerRef.current = null;
+      }
+    }
+
+    // Status online/offline
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    syncOnline();
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+
+    // Instalação PWA
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (isIOS && !isStandalone) setShowInstallBtn(true);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      deferredPromptRef.current = e as BeforeInstallPromptEvent;
+      if (!isStandalone) setShowInstallBtn(true);
+    };
+    const onInstalled = () => {
+      deferredPromptRef.current = null;
+      setShowInstallBtn(false);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+
+    // Service Worker
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register(`${basePath}/sw.js`, { scope: `${basePath}/` })
+        .then((reg) => {
+          if (reg.waiting) {
+            waitingWorkerRef.current = reg.waiting;
+            setUpdateReady(true);
+          }
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                waitingWorkerRef.current = nw;
+                setUpdateReady(true);
+              }
+            });
+          });
+        })
+        .catch(() => {});
+
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    }
+
+    return () => {
+      workerRef.current?.terminate();
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    };
+  }, []);
+
+  // Sincronizar tema, som e persistência
+  useEffect(() => {
+    if (!hydrated) return;
+    document.documentElement.setAttribute('data-theme', settings.theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_META_COLORS[settings.theme]);
+    sound.soundEnabled = settings.sound;
+    sound.hapticsEnabled = settings.haptics;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore
+    }
+  }, [settings, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ gameState, history: history.slice(-40) })
+      );
+    } catch {
+      // ignore
+    }
+  }, [gameState, history, hydrated]);
+
+  const clearSelection = () => {
+    setSelectedOrigin(null);
+    setActiveSequences([]);
+    setStepIndex(0);
+  };
+
+  const clearHint = () => {
+    setHintMove(null);
+    if (hintTimerRef.current) {
+      clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+  };
+
+  const cancelPendingAI = () => {
+    aiRequestIdRef.current += 1;
+    setAiBusy(false);
+    if (aiTimerRef.current) {
+      clearTimeout(aiTimerRef.current);
+      aiTimerRef.current = null;
+    }
+  };
+
+  const commitMove = (move: Move) => {
+    clearSelection();
+    clearHint();
+    const cur = stateRef.current;
+    const next = applyMove(cur, move);
+    setHistory((prev) => [...prev.slice(-39), cur]);
+    setGameState(next);
+
+    if (next.winner) sound.playWin();
+    else if (move.promotes) sound.playKing();
+    else if (move.captured.length > 0) sound.playCapture();
+    else sound.playMove();
+
+    if (next.winner) {
+      setTimeout(() => setActiveModal('gameover'), 360);
+    }
+  };
+
+  const commitMoveRef = useRef(commitMove);
+  commitMoveRef.current = commitMove;
+
+  // Disparar turno da IA automaticamente quando for a vez dela
+  useEffect(() => {
+    if (!hydrated) return;
+    if (gameState.winner) return;
+    if (settings.mode !== 'ai') return;
+    if (gameState.turn === settings.humanColor) return;
+
+    cancelPendingAI();
+    setAiBusy(true);
+    const reqId = ++aiRequestIdRef.current;
+    const delay = settings.difficulty === 'easy' ? 240 : 190;
+
+    aiTimerRef.current = setTimeout(() => {
+      if (reqId !== aiRequestIdRef.current) return;
+      if (workerRef.current) {
+        workerRef.current.postMessage({
+          id: reqId,
+          state: gameState,
+          difficulty: settings.difficulty,
+        });
+      } else {
+        const mv = chooseBestMove(gameState, settings.difficulty);
+        if (reqId !== aiRequestIdRef.current) return;
+        setAiBusy(false);
+        if (mv) commitMoveRef.current(mv);
+      }
+    }, delay);
+
+    return () => {
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    };
+  }, [gameState, settings.mode, settings.humanColor, settings.difficulty, hydrated]);
+
+  const legalMoves = useMemo(() => getLegalMoves(gameState), [gameState]);
+  const mustCapture = legalMoves.length > 0 && legalMoves[0].captured.length > 0;
+  const maxCaptureCount = mustCapture ? legalMoves[0].captured.length : 0;
+
+  const isHumanTurn =
+    !gameState.winner &&
+    (settings.mode === 'pvp' || gameState.turn === settings.humanColor);
+
+  const isFlipped =
+    settings.mode === 'ai'
+      ? settings.humanColor === BLACK
+      : settings.autoFlip && gameState.turn === BLACK;
+
+  const counts = useMemo(() => countPieces(gameState.board), [gameState.board]);
+
+  const mandatoryPieces = useMemo(() => {
+    const set = new Set<string>();
+    if (mustCapture && isHumanTurn && !aiBusy) {
+      for (const m of legalMoves) {
+        set.add(`${m.from[0]},${m.from[1]}`);
+      }
+    }
+    return set;
+  }, [legalMoves, mustCapture, isHumanTurn, aiBusy]);
+
+  const virtualPiecePos =
+    selectedOrigin && stepIndex > 0 && activeSequences.length > 0
+      ? activeSequences[0].steps[stepIndex - 1]
+      : null;
+
+  const ghostCaptured = useMemo(() => {
+    const set = new Set<string>();
+    if (selectedOrigin && stepIndex > 0 && activeSequences.length > 0) {
+      for (let i = 0; i < stepIndex; i++) {
+        const cap = activeSequences[0].captured[i];
+        if (cap) set.add(`${cap[0]},${cap[1]}`);
+      }
+    }
+    return set;
+  }, [selectedOrigin, stepIndex, activeSequences]);
+
+  const validTargets = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const seq of activeSequences) {
+      const nextStep = seq.steps[stepIndex];
+      if (nextStep) {
+        map.set(`${nextStep[0]},${nextStep[1]}`, seq.captured.length > 0);
+      }
+    }
+    return map;
+  }, [activeSequences, stepIndex]);
+
+  const trailDots = useMemo(() => {
+    const set = new Set<string>();
+    if (activeSequences.length === 1) {
+      for (let i = stepIndex + 1; i < activeSequences[0].steps.length; i++) {
+        set.add(`${activeSequences[0].steps[i][0]},${activeSequences[0].steps[i][1]}`);
+      }
+    }
+    return set;
+  }, [activeSequences, stepIndex]);
+
+  const handleSquareTap = (r: number, c: number) => {
+    if (gameState.winner || aiBusy || !isHumanTurn) return;
+    clearHint();
+
+    if (selectedOrigin && activeSequences.length > 0) {
+      const matching = activeSequences.filter(
+        (seq) =>
+          seq.steps[stepIndex] &&
+          seq.steps[stepIndex][0] === r &&
+          seq.steps[stepIndex][1] === c
+      );
+
+      if (matching.length > 0) {
+        const finishedHere = matching.every((seq) => seq.steps.length === stepIndex + 1);
+        if (finishedHere) {
+          commitMove(matching[0]);
+          return;
+        }
+        setActiveSequences(matching);
+        setStepIndex((prev) => prev + 1);
+        sound.playCapture();
+        return;
+      }
+
+      if (stepIndex === 0 && selectedOrigin[0] === r && selectedOrigin[1] === c) {
+        clearSelection();
+        return;
+      }
+    }
+
+    const clickedPiece = gameState.board[r][c];
+    if (clickedPiece && getOwner(clickedPiece) === gameState.turn) {
+      const forPiece = legalMoves.filter((m) => m.from[0] === r && m.from[1] === c);
+      if (forPiece.length > 0) {
+        setSelectedOrigin([r, c]);
+        setActiveSequences(forPiece);
+        setStepIndex(0);
+        sound.vibrate(8);
+        return;
+      }
+      sound.playInvalid();
+      clearSelection();
+      return;
+    }
+
+    if (selectedOrigin) clearSelection();
+  };
+
+  const startNewGame = (override?: GameSettings) => {
+    cancelPendingAI();
+    clearSelection();
+    clearHint();
+    const nextCfg = override || settings;
+    if (override) setSettings(override);
+    setGameState(createInitialState({ variant: nextCfg.variant }));
+    setHistory([]);
+    setActiveModal(null);
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0 || aiBusy) return;
+    clearSelection();
+    clearHint();
+    const copy = [...history];
+    let targetState = copy.pop() as GameState;
+
+    if (settings.mode === 'ai') {
+      while (copy.length > 0 && targetState.turn !== settings.humanColor) {
+        targetState = copy.pop() as GameState;
+      }
+    }
+    setHistory(copy);
+    setGameState(targetState);
+  };
+
+  const handleHint = () => {
+    if (gameState.winner || aiBusy || !isHumanTurn) return;
+    const mv = chooseBestMove(gameState, 'medium');
+    if (!mv) return;
+    clearHint();
+    setHintMove(mv);
+    setSelectedOrigin([...mv.from]);
+    setActiveSequences(
+      legalMoves.filter((m) => m.from[0] === mv.from[0] && m.from[1] === mv.from[1])
+    );
+    setStepIndex(0);
+    sound.vibrate(10);
+    hintTimerRef.current = setTimeout(() => setHintMove(null), 2600);
+  };
+
+  const cycleTheme = () => {
+    const idx = THEMES.indexOf(settings.theme);
+    const next = THEMES[(idx + 1) % THEMES.length];
+    setSettings((prev) => ({ ...prev, theme: next }));
+    setDraftSettings((prev) => ({ ...prev, theme: next }));
+  };
+
+  const handleInstall = async () => {
+    if (deferredPromptRef.current) {
+      await deferredPromptRef.current.prompt();
+      const { outcome } = await deferredPromptRef.current.userChoice;
+      if (outcome === 'accepted') {
+        deferredPromptRef.current = null;
+        setShowInstallBtn(false);
+      }
+    } else {
+      setActiveModal('ios');
+    }
+  };
+
+  const diffLabels: Record<Difficulty, string> = {
+    easy: 'Fácil',
+    medium: 'Médio',
+    hard: 'Difícil',
+  };
+
+  const labelFor = (color: PlayerColor) => {
+    if (settings.mode === 'ai') {
+      return color === settings.humanColor ? 'Você' : `IA (${diffLabels[settings.difficulty]})`;
+    }
+    return color === WHITE ? 'Jogador 1' : 'Jogador 2';
+  };
+
+  const topColor: PlayerColor = isFlipped ? WHITE : BLACK;
+  const bottomColor: PlayerColor = isFlipped ? BLACK : WHITE;
+
+  const renderPlayerCard = (color: PlayerColor) => {
+    const isTurn = !gameState.winner && gameState.turn === color;
+    const piecesLeft = color === WHITE ? counts.w : counts.b;
+    const captured = color === WHITE ? 12 - counts.b : 12 - counts.w;
+    const subStatus = gameState.winner
+      ? 'Partida encerrada'
+      : isTurn
+      ? settings.mode === 'ai' && color !== settings.humanColor
+        ? 'Pensando...'
+        : 'Sua vez'
+      : 'Aguardando';
+
+    return (
+      <section className={`player-bar ${isTurn ? 'active-turn' : ''}`}>
+        <div className="player-info">
+          <div className={`player-disc ${color === WHITE ? 'white' : 'black'}`} />
+          <div className="player-meta">
+            <span className="player-name">
+              <span>{labelFor(color)}</span>
+              {isTurn && <span className="turn-dot" />}
+            </span>
+            <span className="player-sub">
+              {color === WHITE ? 'Brancas' : 'Pretas'} • {subStatus}
+            </span>
+          </div>
+        </div>
+        <div className="count-pill">
+          <span>{piecesLeft} peças</span>
+          <span className="cap">+{captured}</span>
+        </div>
+      </section>
+    );
+  };
+
+  let statusClass = 'status-banner';
+  let statusText = 'Sua vez — escolha uma peça';
+  if (gameState.winner) {
+    statusText =
+      gameState.winner === 'draw'
+        ? 'Empate! Partida finalizada.'
+        : `${labelFor(gameState.winner)} (${
+            gameState.winner === WHITE ? 'Brancas' : 'Pretas'
+          }) venceu!`;
+  } else if (aiBusy) {
+    statusClass += ' thinking';
+    statusText = 'IA analisando melhor jogada...';
+  } else if (hintMove) {
+    statusClass += ' thinking';
+    statusText = `Dica: ${formatMoveNotation(hintMove)}`;
+  } else if (stepIndex > 0) {
+    statusClass += ' alert';
+    statusText = 'Continue a captura obrigatória!';
+  } else if (mustCapture) {
+    statusClass += ' alert';
+    statusText =
+      gameState.variant === VARIANT_BRAZILIAN && maxCaptureCount > 1
+        ? `Captura obrigatória! Lei da Maioria: ${maxCaptureCount} peças`
+        : 'Captura obrigatória disponível!';
+  } else if (settings.mode === 'pvp') {
+    statusText = `Vez das ${gameState.turn === WHITE ? 'Brancas' : 'Pretas'}`;
+  } else if (gameState.noProgressPlies >= 24) {
+    statusText = `Sua vez (empate em ${Math.ceil((40 - gameState.noProgressPlies) / 2)} lances)`;
+  }
+
+  return (
+    <>
+      <div className="scene-bg" aria-hidden="true">
+        <div className="scene-wave" />
+      </div>
+
+      {updateReady && (
+        <div className="update-toast" role="status">
+          <span>Nova versão disponível</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (waitingWorkerRef.current) {
+                waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' });
+              } else {
+                window.location.reload();
+              }
+            }}
+          >
+            Atualizar
+          </button>
+        </div>
+      )}
+
+      <main className="app-shell">
+        <header className="topbar">
+          <div className="brand">
+            <div className="brand-logo" aria-hidden="true">
+              <Crown size={20} strokeWidth={2.4} />
+            </div>
+            <div className="brand-text">
+              <span className="brand-title">Damas</span>
+              <span className="brand-subtitle">
+                <span>
+                  {gameState.variant === VARIANT_BRAZILIAN
+                    ? 'Brasileiras 8×8'
+                    : 'Clássicas 8×8'}
+                </span>
+                {isOffline && <span className="offline-badge">Offline</span>}
+              </span>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            {showInstallBtn && (
+              <button
+                type="button"
+                className="icon-btn install-btn"
+                onClick={handleInstall}
+                title="Instalar app"
+              >
+                <Download size={15} />
+                <span>Instalar</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Alternar som"
+              onClick={() => setSettings((p) => ({ ...p, sound: !p.sound }))}
+            >
+              {settings.sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Regras"
+              onClick={() => setActiveModal('rules')}
+            >
+              <HelpCircle size={17} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Configurações"
+              onClick={() => {
+                setDraftSettings(settings);
+                setActiveModal('settings');
+              }}
+            >
+              <Settings size={17} />
+            </button>
+          </div>
+        </header>
+
+        {renderPlayerCard(topColor)}
+
+        <div className={statusClass} role="status" aria-live="polite">
+          <Info size={14} />
+          <span>{statusText}</span>
+        </div>
+
+        {/* Mesa de Jogo 3D com Profundidade */}
+        <section className="board-stage" aria-label="Mesa de Damas 3D">
+          <div
+            className={`board-table-3d ${settings.depth3d ? '' : 'flat-mode'} ${
+              isFlipped ? 'flipped' : ''
+            }`}
+          >
+            <div className="board-frame">
+              {settings.coords && (
+                <>
+                  <div className="coords-ranks" aria-hidden="true">
+                    {RANKS.map((rk) => (
+                      <span key={rk} className="coord-text">
+                        {rk}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="coords-files" aria-hidden="true">
+                    {FILES.map((fl) => (
+                      <span key={fl} className="coord-text">
+                        {fl}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="board-well">
+                <div className="board-grid" role="grid" aria-label="Tabuleiro 8 por 8">
+                  {Array.from({ length: 64 }, (_, idx) => {
+                    const r = Math.floor(idx / 8);
+                    const c = idx % 8;
+                    const key = `${r},${c}`;
+                    const dark = isDarkSquare(r, c);
+
+                    const isLast =
+                      gameState.lastMove &&
+                      ((gameState.lastMove.from[0] === r && gameState.lastMove.from[1] === c) ||
+                        (gameState.lastMove.to[0] === r && gameState.lastMove.to[1] === c));
+
+                    const isSelected = Boolean(
+                      (virtualPiecePos && virtualPiecePos[0] === r && virtualPiecePos[1] === c) ||
+                        (!virtualPiecePos &&
+                          selectedOrigin &&
+                          selectedOrigin[0] === r &&
+                          selectedOrigin[1] === c)
+                    );
+
+                    const isHint =
+                      hintMove &&
+                      ((hintMove.from[0] === r && hintMove.from[1] === c) ||
+                        (hintMove.steps[0][0] === r && hintMove.steps[0][1] === c) ||
+                        (hintMove.to[0] === r && hintMove.to[1] === c));
+
+                    let pieceHere = gameState.board[r][c];
+                    if (virtualPiecePos && selectedOrigin) {
+                      if (r === selectedOrigin[0] && c === selectedOrigin[1]) pieceHere = null;
+                      else if (r === virtualPiecePos[0] && c === virtualPiecePos[1]) {
+                        pieceHere = gameState.board[selectedOrigin[0]][selectedOrigin[1]];
+                      }
+                    }
+
+                    const hasTarget = validTargets.has(key);
+                    const isCaptureTarget = validTargets.get(key) === true;
+
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        data-r={r}
+                        data-c={c}
+                        aria-label={`Casa ${FILES[c]}${8 - r}`}
+                        onClick={() => handleSquareTap(r, c)}
+                        className={[
+                          'square',
+                          dark ? 'dark' : 'light',
+                          isLast ? 'last-move' : '',
+                          isSelected ? 'selected' : '',
+                          isHint ? 'hint-square' : '',
+                          isCaptureTarget ? 'valid-capture' : '',
+                          !hasTarget && trailDots.has(key) ? 'trail-dot' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        {pieceHere && (
+                          <div
+                            className={[
+                              'piece',
+                              isWhite(pieceHere) ? 'white' : 'black',
+                              isSelected ? 'selected' : '',
+                              mandatoryPieces.has(key) && !selectedOrigin ? 'must-capture' : '',
+                              ghostCaptured.has(key) ? 'ghost-captured' : '',
+                              gameState.lastMove &&
+                              gameState.lastMove.to[0] === r &&
+                              gameState.lastMove.to[1] === c &&
+                              !selectedOrigin
+                                ? 'just-moved'
+                                : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            {isKing(pieceHere) && <Crown className="crown-icon" strokeWidth={2.4} />}
+                          </div>
+                        )}
+                        {hasTarget && <div className="move-dot" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {renderPlayerCard(bottomColor)}
+
+        <nav className="action-bar" aria-label="Ações da partida">
+          <button type="button" className="action-btn primary" onClick={() => startNewGame()}>
+            <RotateCcw size={18} />
+            <span>Novo</span>
+          </button>
+          <button
+            type="button"
+            className="action-btn"
+            disabled={history.length === 0 || aiBusy}
+            onClick={handleUndo}
+          >
+            <Undo2 size={18} />
+            <span>Desfazer</span>
+          </button>
+          <button
+            type="button"
+            className="action-btn"
+            disabled={Boolean(gameState.winner) || !isHumanTurn || aiBusy}
+            onClick={handleHint}
+          >
+            <Lightbulb size={18} />
+            <span>Dica</span>
+          </button>
+          <button type="button" className="action-btn" onClick={cycleTheme}>
+            <Palette size={18} />
+            <span>Tema</span>
+          </button>
+          <button
+            type="button"
+            className="action-btn"
+            onClick={() => {
+              setDraftSettings(settings);
+              setActiveModal('settings');
+            }}
+          >
+            <Users size={18} />
+            <span>{settings.mode === 'ai' ? 'vs IA' : '2 Jog.'}</span>
+          </button>
+        </nav>
+      </main>
+
+      {/* Modal: Configurações */}
+      {activeModal === 'settings' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+        >
+          <div className="modal-sheet">
+            <div className="sheet-header">
+              <h2 className="sheet-title">Configurar Partida</h2>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Fechar"
+                onClick={() => setActiveModal(null)}
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="setting-group">
+              <span className="setting-label">Modo de Jogo</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.mode === 'ai' ? 'active' : ''}`}
+                  onClick={() => setDraftSettings((p) => ({ ...p, mode: 'ai' }))}
+                >
+                  Contra IA
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.mode === 'pvp' ? 'active' : ''}`}
+                  onClick={() => setDraftSettings((p) => ({ ...p, mode: 'pvp' }))}
+                >
+                  2 Jogadores
+                </button>
+              </div>
+            </div>
+
+            {draftSettings.mode === 'ai' && (
+              <>
+                <div className="setting-group">
+                  <span className="setting-label">Dificuldade da IA</span>
+                  <div className="segmented">
+                    {(['easy', 'medium', 'hard'] as Difficulty[]).map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        className={`seg-btn ${draftSettings.difficulty === lvl ? 'active' : ''}`}
+                        onClick={() => setDraftSettings((p) => ({ ...p, difficulty: lvl }))}
+                      >
+                        {diffLabels[lvl]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="setting-group">
+                  <span className="setting-label">Sua Cor</span>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={`seg-btn ${draftSettings.humanColor === WHITE ? 'active' : ''}`}
+                      onClick={() => setDraftSettings((p) => ({ ...p, humanColor: WHITE }))}
+                    >
+                      Brancas (1º)
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${draftSettings.humanColor === BLACK ? 'active' : ''}`}
+                      onClick={() => setDraftSettings((p) => ({ ...p, humanColor: BLACK }))}
+                    >
+                      Pretas (2º)
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="setting-group">
+              <span className="setting-label">Variante de Regras</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`seg-btn ${
+                    draftSettings.variant === VARIANT_BRAZILIAN ? 'active' : ''
+                  }`}
+                  onClick={() => setDraftSettings((p) => ({ ...p, variant: VARIANT_BRAZILIAN }))}
+                >
+                  Brasileiras
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${
+                    draftSettings.variant === VARIANT_CLASSIC ? 'active' : ''
+                  }`}
+                  onClick={() => setDraftSettings((p) => ({ ...p, variant: VARIANT_CLASSIC }))}
+                >
+                  Clássicas
+                </button>
+              </div>
+            </div>
+
+            <div className="setting-group">
+              <span className="setting-label">Tema do Cenário</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.theme === 'navy' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDraftSettings((p) => ({ ...p, theme: 'navy' }));
+                    setSettings((p) => ({ ...p, theme: 'navy' }));
+                  }}
+                >
+                  Azul Marinho
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.theme === 'wood' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDraftSettings((p) => ({ ...p, theme: 'wood' }));
+                    setSettings((p) => ({ ...p, theme: 'wood' }));
+                  }}
+                >
+                  Madeira
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${draftSettings.theme === 'emerald' ? 'active' : ''}`}
+                  onClick={() => {
+                    setDraftSettings((p) => ({ ...p, theme: 'emerald' }));
+                    setSettings((p) => ({ ...p, theme: 'emerald' }));
+                  }}
+                >
+                  Esmeralda
+                </button>
+              </div>
+            </div>
+
+            <div className="setting-group">
+              <span className="setting-label">Preferências</span>
+              <div className="toggle-list">
+                <label className="toggle-row">
+                  <span>Profundidade 3D da mesa</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.depth3d}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, depth3d: val }));
+                        setSettings((p) => ({ ...p, depth3d: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+                <label className="toggle-row">
+                  <span>Efeitos Sonoros</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.sound}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, sound: val }));
+                        setSettings((p) => ({ ...p, sound: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+                <label className="toggle-row">
+                  <span>Vibração Tátil</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.haptics}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, haptics: val }));
+                        setSettings((p) => ({ ...p, haptics: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+                <label className="toggle-row">
+                  <span>Coordenadas (A–H, 1–8)</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.coords}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, coords: val }));
+                        setSettings((p) => ({ ...p, coords: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+                <label className="toggle-row">
+                  <span>Girar mesa no modo 2P</span>
+                  <span className="switch">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.autoFlip}
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setDraftSettings((p) => ({ ...p, autoFlip: val }));
+                        setSettings((p) => ({ ...p, autoFlip: val }));
+                      }}
+                    />
+                    <span className="slider" />
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <button type="button" className="btn-full" onClick={() => startNewGame(draftSettings)}>
+              Iniciar Nova Partida
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Regras */}
+      {activeModal === 'rules' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+        >
+          <div className="modal-sheet">
+            <div className="sheet-header">
+              <h2 className="sheet-title">Como Jogar Damas</h2>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Fechar"
+                onClick={() => setActiveModal(null)}
+              >
+                &times;
+              </button>
+            </div>
+            <ul className="rules-list">
+              <li>
+                <strong>Damas Brasileiras (Padrão):</strong> tabuleiro 8×8 com 12 peças por jogador.
+                Pedras andam 1 casa para frente e <strong>capturam para frente e para trás</strong>.
+              </li>
+              <li>
+                <strong>Captura Obrigatória &amp; Lei da Maioria:</strong> havendo captura, ela é
+                obrigatória. Havendo mais de um caminho, vence a sequência que{' '}
+                <strong>captura mais peças</strong>.
+              </li>
+              <li>
+                <strong>Dama Voadora:</strong> ao parar na última linha, a pedra vira Dama (♛) e
+                passa a andar e capturar a qualquer distância na diagonal.
+              </li>
+              <li>
+                <strong>Damas Clássicas (Opcional):</strong> pedras capturam apenas para frente e a
+                Dama move 1 casa por vez.
+              </li>
+              <li>
+                <strong>Empate:</strong> 20 lances consecutivos de Damas sem captura/avanço de pedra
+                ou repetição 3× da mesma posição.
+              </li>
+            </ul>
+            <button type="button" className="btn-full" onClick={() => setActiveModal(null)}>
+              Entendi
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Fim de Jogo */}
+      {activeModal === 'gameover' && gameState.winner && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+        >
+          <div className="modal-sheet">
+            <div className="result-hero">
+              <div className="result-emoji">
+                {gameState.winner === 'draw'
+                  ? '🤝'
+                  : settings.mode === 'ai'
+                  ? gameState.winner === settings.humanColor
+                    ? '🏆'
+                    : '🤖'
+                  : '🏆'}
+              </div>
+              <h2 className="result-title">
+                {gameState.winner === 'draw'
+                  ? 'Empate!'
+                  : settings.mode === 'ai'
+                  ? gameState.winner === settings.humanColor
+                    ? 'Você Venceu!'
+                    : 'A IA Venceu!'
+                  : gameState.winner === WHITE
+                  ? 'Brancas Venceram!'
+                  : 'Pretas Venceram!'}
+              </h2>
+              <p className="result-reason">
+                {gameState.endReason === 'twenty_moves'
+                  ? '20 lances consecutivos sem captura ou avanço de pedra.'
+                  : gameState.endReason === 'repetition'
+                  ? 'Mesma posição repetida 3 vezes.'
+                  : gameState.endReason === 'no_pieces'
+                  ? 'Todas as peças adversárias foram capturadas.'
+                  : 'O adversário ficou sem movimentos válidos.'}
+              </p>
+            </div>
+            <div className="stats-grid">
+              <div className="stat-box">
+                <div className="stat-value">{gameState.ply}</div>
+                <div className="stat-label">Lances</div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-value">{counts.w}</div>
+                <div className="stat-label">Brancas</div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-value">{counts.b}</div>
+                <div className="stat-label">Pretas</div>
+              </div>
+            </div>
+            <button type="button" className="btn-full" onClick={() => startNewGame()}>
+              Jogar Novamente
+            </button>
+            <button
+              type="button"
+              className="btn-full secondary"
+              onClick={() => setActiveModal(null)}
+            >
+              Ver Tabuleiro
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Instalar no Celular */}
+      {activeModal === 'ios' && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+        >
+          <div className="modal-sheet">
+            <div className="sheet-header">
+              <h2 className="sheet-title">Instalar no Celular</h2>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Fechar"
+                onClick={() => setActiveModal(null)}
+              >
+                &times;
+              </button>
+            </div>
+            <ul className="rules-list">
+              <li>
+                <strong>iPhone / iPad (Safari):</strong> toque em <strong>Compartilhar</strong> e
+                escolha <strong>&quot;Adicionar à Tela de Início&quot;</strong>.
+              </li>
+              <li>
+                <strong>Android (Chrome):</strong> abra o menu <strong>⋮</strong> e toque em{' '}
+                <strong>&quot;Instalar aplicativo&quot;</strong>.
+              </li>
+              <li>
+                Funciona em tela cheia e <strong>100% offline</strong>!
+              </li>
+            </ul>
+            <button type="button" className="btn-full" onClick={() => setActiveModal(null)}>
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

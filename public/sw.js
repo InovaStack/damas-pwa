@@ -1,15 +1,9 @@
-const CACHE_NAME = 'damas-pwa-v1';
+const CACHE_NAME = 'damas-next-pwa-v2';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/styles.css',
-  './js/engine.js',
-  './js/ai.js',
-  './js/ai-worker.js',
-  './js/sound.js',
-  './js/app.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -47,7 +41,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Para navegações (abrir o app offline), servir index.html do cache
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -61,7 +54,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first com atualização em segundo plano (Stale-While-Revalidate)
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

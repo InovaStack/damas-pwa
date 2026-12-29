@@ -1,14 +1,14 @@
 {
   "name": "Damas Mobile — Brasileiras & Clássicas",
   "short_name": "Damas",
-  "description": "Jogo de Damas completo otimizado para celulares com regras Brasileiras e Clássicas, IA inteligente, modo 2 jogadores e funcionamento offline.",
+  "description": "Jogo de Damas completo em Next.js otimizado para celulares com mesa 3D, IA inteligente, modo 2 jogadores e funcionamento offline.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#12100e",
-  "theme_color": "#12100e",
+  "background_color": "#040a17",
+  "theme_color": "#040a17",
   "lang": "pt-BR",
   "categories": ["games", "board"],
   "icons": [

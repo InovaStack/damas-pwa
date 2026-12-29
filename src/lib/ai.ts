@@ -1,21 +1,26 @@
 import {
   WHITE,
-  BLACK,
   isWhite,
   isKing,
-  getOwner,
   getOpponent,
   getLegalMoves,
   applyMove,
-} from './engine.js';
+  type GameState,
+  type Move,
+  type PlayerColor,
+} from './engine.ts';
 
-const DIFFICULTY_CONFIG = {
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+const DIFFICULTY_CONFIG: Record<
+  Difficulty,
+  { maxDepth: number; timeMs: number; randomness: number }
+> = {
   easy: { maxDepth: 2, timeMs: 120, randomness: 45 },
   medium: { maxDepth: 4, timeMs: 320, randomness: 10 },
   hard: { maxDepth: 7, timeMs: 700, randomness: 0 },
 };
 
-// Pesos posicionais para peças comuns (perspectiva das Brancas; espelha para Pretas)
 const PAWN_ADVANCE_BONUS = [0, 26, 20, 14, 10, 6, 3, 0];
 const CENTER_BONUS = [
   [0, 0, 0, 0, 0, 0, 0, 0],
@@ -28,10 +33,7 @@ const CENTER_BONUS = [
   [0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
-/**
- * Avalia o tabuleiro do ponto de vista de `perspective`.
- */
-export function evaluateState(state, perspective) {
+export function evaluateState(state: GameState, perspective: PlayerColor): number {
   if (state.winner === perspective) return 100000 - state.ply;
   if (state.winner === getOpponent(perspective)) return -100000 + state.ply;
   if (state.winner === 'draw') return 0;
@@ -55,9 +57,7 @@ export function evaluateState(state, perspective) {
       if (!king) {
         if (white) {
           val += PAWN_ADVANCE_BONUS[r];
-          // Defesa da última fila (evita que adversário faça dama fácil)
           if (r === 7) val += 14;
-          // Segurança nas bordas
           if (c === 0 || c === 7) val += 4;
         } else {
           val += PAWN_ADVANCE_BONUS[7 - r];
@@ -65,7 +65,6 @@ export function evaluateState(state, perspective) {
           if (c === 0 || c === 7) val += 4;
         }
       } else {
-        // Damas nas diagonais principais são mais fortes
         if (r === c || r + c === 7) val += 16;
       }
 
@@ -79,7 +78,6 @@ export function evaluateState(state, perspective) {
     }
   }
 
-  // Bônus por vantagem numérica relativa no final de jogo
   const total = whiteCount + blackCount;
   if (total <= 8 && whiteCount !== blackCount) {
     const diff = whiteCount - blackCount;
@@ -90,21 +88,23 @@ export function evaluateState(state, perspective) {
   return perspective === WHITE ? scoreWhite - scoreBlack : scoreBlack - scoreWhite;
 }
 
-function scoreMoveOrder(move) {
+function scoreMoveOrder(move: Move): number {
   let s = move.captured.length * 1000;
   if (move.promotes) s += 300;
-  // Centro
   const [tr, tc] = move.to;
   s += CENTER_BONUS[tr][tc];
   return s;
 }
 
-function orderMoves(moves) {
+function orderMoves(moves: Move[]): Move[] {
   if (moves.length <= 1) return moves;
   return moves.slice().sort((a, b) => scoreMoveOrder(b) - scoreMoveOrder(a));
 }
 
-export function chooseBestMove(state, difficulty = 'medium') {
+export function chooseBestMove(
+  state: GameState,
+  difficulty: Difficulty = 'medium'
+): Move | null {
   const legal = getLegalMoves(state);
   if (legal.length === 0) return null;
   if (legal.length === 1) return legal[0];
@@ -116,11 +116,17 @@ export function chooseBestMove(state, difficulty = 'medium') {
 
   const orderedRoot = orderMoves(legal);
   let bestMove = orderedRoot[0];
-  let bestScores = new Map();
+  let bestScores = new Map<Move, number>();
 
-  function alphabeta(curState, depth, alpha, beta, maximizing) {
+  function alphabeta(
+    curState: GameState,
+    depth: number,
+    alpha: number,
+    beta: number,
+    maximizing: boolean
+  ): number {
     if (timeExpired) return 0;
-    if ((Date.now() - startTime) >= cfg.timeMs) {
+    if (Date.now() - startTime >= cfg.timeMs) {
       timeExpired = true;
       return 0;
     }
@@ -134,7 +140,6 @@ export function chooseBestMove(state, difficulty = 'medium') {
       return evaluateState(curState, aiPlayer);
     }
 
-    // Estende busca por 1 ply se houver captura obrigatória na folha (quiescence simples)
     const isForcedCapture = moves[0].captured.length > 0;
     if (depth <= 0) {
       if (isForcedCapture && depth > -2) {
@@ -171,11 +176,10 @@ export function chooseBestMove(state, difficulty = 'medium') {
     }
   }
 
-  // Iterative deepening
   for (let depth = 1; depth <= cfg.maxDepth; depth++) {
     let iterBestMove = orderedRoot[0];
     let iterBestScore = -Infinity;
-    const iterScores = new Map();
+    const iterScores = new Map<Move, number>();
     let alpha = -Infinity;
     const beta = Infinity;
 
@@ -198,7 +202,6 @@ export function chooseBestMove(state, difficulty = 'medium') {
       break;
     }
 
-    // Se encontrou vitória forçada, não precisa aprofundar mais
     if (iterBestScore > 90000) break;
   }
 
@@ -207,7 +210,7 @@ export function chooseBestMove(state, difficulty = 'medium') {
     for (const s of bestScores.values()) {
       if (s > topScore) topScore = s;
     }
-    const candidates = [];
+    const candidates: Move[] = [];
     for (const [mv, s] of bestScores.entries()) {
       if (s >= topScore - cfg.randomness) {
         candidates.push(mv);
